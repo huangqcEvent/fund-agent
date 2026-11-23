@@ -1,6 +1,6 @@
 """配置模块的单元测试。"""
 
-from fund_agent.config import Settings, get_settings
+from fund_agent.config import Settings, get_settings, resolve_project_path
 
 
 def test_defaults():
@@ -22,3 +22,10 @@ def test_env_override(monkeypatch):
     assert settings.deepseek_model == "deepseek-reasoner"
     # 测试结束清理缓存，避免影响其他测试。
     get_settings.cache_clear()
+
+
+def test_resolve_project_path_is_absolute():
+    """相对路径应解析到项目根目录下，而不是当前工作目录。"""
+    path = resolve_project_path("data/market")
+    assert path.is_absolute()
+    assert path.name == "market"

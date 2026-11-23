@@ -8,7 +8,7 @@ from pathlib import Path
 from langchain_postgres import PGVector
 from langchain_text_splitters import RecursiveCharacterTextSplitter
 
-from fund_agent.config import get_settings
+from fund_agent.config import get_settings, resolve_project_path
 from fund_agent.core.embeddings import build_embeddings
 from fund_agent.domains.qa.loader import load_fund_documents
 
@@ -44,7 +44,7 @@ def ingest(
 ) -> tuple[int, str]:
     """完整入库流程：加载 -> 切分 -> 写入向量库，返回（块数, 集合名）。"""
     settings = get_settings()
-    data_dir = Path(data_dir or settings.data_dir)
+    data_dir = resolve_project_path(data_dir or settings.data_dir)
     database_url = database_url or settings.database_url
     collection_name = collection_name or settings.pg_collection_name
 

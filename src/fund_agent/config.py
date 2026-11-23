@@ -5,8 +5,22 @@ Java 程序员可以把它理解为 Spring Boot 的 @ConfigurationProperties + @
 """
 
 from functools import lru_cache
+from pathlib import Path
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+# 当前文件位于 src/fund_agent/config.py，向上三级就是项目根目录。
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
+
+
+def resolve_project_path(value: str | Path) -> Path:
+    """把相对路径解析为相对项目根目录的绝对路径。
+
+    这样无论从项目根目录、Scripts 目录还是双击 exe 启动，
+    都能稳定找到 .env 和 data 目录。
+    """
+    path = Path(value)
+    return path if path.is_absolute() else PROJECT_ROOT / path
 
 
 class Settings(BaseSettings):

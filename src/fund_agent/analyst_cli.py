@@ -9,7 +9,7 @@ import json
 from dotenv import load_dotenv
 from rich.console import Console
 
-from fund_agent.config import get_settings
+from fund_agent.config import PROJECT_ROOT, get_settings, resolve_project_path
 from fund_agent.core.llm import build_llm
 from fund_agent.domains.analytics.agent import run_tool_agent
 from fund_agent.domains.analytics.csv_repository import CsvFundDataRepository
@@ -32,13 +32,14 @@ def main() -> None:
     parser.add_argument("--question", help="只问一次后退出")
     args = parser.parse_args()
 
-    load_dotenv()
+    # 显式从项目根目录加载 .env，避免双击 exe 时找不到配置文件。
+    load_dotenv(dotenv_path=PROJECT_ROOT / ".env")
     settings = get_settings()
     if not settings.deepseek_api_key:
         console.print("[red]请先在 .env 中配置 DEEPSEEK_API_KEY[/red]")
         raise SystemExit(1)
 
-    repo = CsvFundDataRepository(settings.market_data_dir)
+    repo = CsvFundDataRepository(resolve_project_path(settings.market_data_dir))
     tools = build_tools(repo)
     llm = build_llm(settings)
 

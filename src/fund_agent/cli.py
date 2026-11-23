@@ -6,7 +6,7 @@
 from dotenv import load_dotenv
 from rich.console import Console
 
-from fund_agent.config import get_settings
+from fund_agent.config import PROJECT_ROOT, get_settings
 from fund_agent.core.embeddings import build_embeddings
 from fund_agent.core.llm import build_llm
 from fund_agent.core.vectorstore import load_vectorstore
@@ -17,7 +17,8 @@ console = Console()
 
 def main() -> None:
     # 加载 .env，让配置能读到 DeepSeek key 与数据库连接串。
-    load_dotenv()
+    # 显式从项目根目录加载 .env，避免工作目录变化导致 key 读不到。
+    load_dotenv(dotenv_path=PROJECT_ROOT / ".env")
     settings = get_settings()
     if not settings.deepseek_api_key:
         console.print("[red]请先在 .env 中配置 DEEPSEEK_API_KEY[/red]")
