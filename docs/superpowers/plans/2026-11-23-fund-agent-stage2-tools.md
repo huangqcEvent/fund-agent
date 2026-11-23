@@ -28,6 +28,7 @@
 - Create: `data/market/fund_profiles.csv`
 - Create: `data/market/nav_history.csv`
 - Create: `data/market/holdings.csv`
+- Modify: `pyproject.toml`
 - Modify: `src/fund_agent/config.py`
 - Modify: `.env.example`
 - Modify: `tests/test_config.py`
@@ -49,7 +50,14 @@ Run: `.venv\Scripts\python -m pytest tests/test_config.py -v`
 
 Expected: FAIL（`Settings` 没有 `market_data_dir`）。
 
-- [ ] **Step 3: 修改配置**
+- [ ] **Step 3: 修改配置与依赖**
+
+在 `pyproject.toml` 的 `dependencies` 中增加：
+
+```toml
+  "pandas>=2.2",
+  "pydantic>=2.7",
+```
 
 在 `Settings` 中增加：
 
@@ -63,6 +71,10 @@ Expected: FAIL（`Settings` 没有 `market_data_dir`）。
 ```dotenv
 MARKET_DATA_DIR=data/market
 ```
+
+安装新增依赖：
+
+Run: `.venv\Scripts\python -m pip install -e ".[dev]"`
 
 - [ ] **Step 4: 写 mock 数据**
 
@@ -141,7 +153,7 @@ Expected: 2 passed。
 - [ ] **Step 6: 提交**
 
 ```bash
-git add data/market src/fund_agent/config.py .env.example tests/test_config.py
+git add data/market pyproject.toml src/fund_agent/config.py .env.example tests/test_config.py
 git commit -m "feat(analytics): 添加阶段2 mock市场数据与配置"
 ```
 

@@ -9,6 +9,7 @@ def test_defaults():
     assert settings.deepseek_base_url == "https://api.deepseek.com"
     assert settings.deepseek_model == "deepseek-chat"
     assert settings.embedding_model == "BAAI/bge-small-zh-v1.5"
+    assert settings.market_data_dir == "data/market"
 
 
 def test_env_override(monkeypatch):

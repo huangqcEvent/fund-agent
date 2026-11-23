@@ -30,6 +30,8 @@ class Settings(BaseSettings):
     embedding_model: str = "BAAI/bge-small-zh-v1.5"
     # 待入库的基金文档目录。
     data_dir: str = "data/funds"
+    # 阶段 2 的 mock 市场数据目录。
+    market_data_dir: str = "data/market"
     # PostgreSQL + pgvector 连接串（SQLAlchemy 格式，驱动用 psycopg）。
     # 类比 Java 里的 JDBC URL。
     database_url: str = "postgresql+psycopg://postgres:postgres@localhost:5432/fund_agent"
