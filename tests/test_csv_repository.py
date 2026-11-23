@@ -11,8 +11,8 @@ def test_csv_repository(tmp_path):
     """应能按基金、日期区间和报告期正确过滤数据。"""
     _write_csv(
         tmp_path / "fund_profiles.csv",
-        "fund_code,fund_name,fund_type,risk_level,manager,inception_date\n"
-        "001234,示例基金A,混合型,R3,张三,2020-03-18\n",
+        "fund_code,fund_name,short_name,fund_type,risk_level,manager,inception_date\n"
+        "001234,示例基金A,示例基金A,混合型,R3,张三,2020-03-18\n",
     )
     _write_csv(
         tmp_path / "nav_history.csv",
@@ -32,6 +32,7 @@ def test_csv_repository(tmp_path):
     repo = CsvFundDataRepository(tmp_path)
     assert repo.get_fund_profile("001234")["fund_name"] == "示例基金A"
     assert repo.get_fund_profile("999999") is None
+    assert repo.find_funds("示例基金A")[0]["fund_code"] == "001234"
     nav = repo.get_nav_history("001234", "2026-09-01", "2026-11-30")
     assert [row["nav"] for row in nav] == [1.3, 1.38]
     holdings = repo.get_top_holdings("001234", None, 1)

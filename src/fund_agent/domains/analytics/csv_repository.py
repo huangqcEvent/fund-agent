@@ -33,6 +33,24 @@ class CsvFundDataRepository:
                 row[key] = str(row[key])
         return row
 
+    def find_funds(self, keyword: str) -> list[dict]:
+        """按代码、全名或短名模糊查找基金。"""
+        kw = keyword.strip()
+        mask = (
+            self.profiles["fund_code"].astype(str).str.contains(kw, case=False, regex=False)
+            | self.profiles["fund_name"].str.contains(kw, case=False, regex=False)
+            | self.profiles["short_name"].str.contains(kw, case=False, regex=False)
+        )
+        rows = self.profiles[mask]
+        return [
+            {
+                "fund_code": row.fund_code,
+                "fund_name": row.fund_name,
+                "short_name": row.short_name,
+            }
+            for row in rows.itertuples()
+        ]
+
     def get_nav_history(
         self, fund_code: str, start_date: str, end_date: str
     ) -> list[dict]:

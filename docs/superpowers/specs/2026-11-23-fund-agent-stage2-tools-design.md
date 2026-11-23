@@ -69,6 +69,7 @@ Agent 会根据问题选择工具；涉及数字时，先调用工具取数或�
 |---|---|
 | fund_code | 基金代码 |
 | fund_name | 基金名称 |
+| short_name | 基金短名，例如「示例基金B」，用于自然语言提问时解析 |
 | fund_type | 基金类型 |
 | risk_level | 风险等级 |
 | manager | 基金经理 |
@@ -101,7 +102,7 @@ Agent 会根据问题选择工具；涉及数字时，先调用工具取数或�
 
 | 工具 | 参数 | 返回 |
 |---|---|---|
-| `get_fund_profile` | fund_code | 基金基本信息；找不到返回 `fund_not_found` |
+| `get_fund_profile` | fund_code（代码/全名/短名） | 基金基本信息；找不到返回 `fund_not_found` |
 | `get_nav_history` | fund_code, start_date, end_date | 区间内的净值列表 |
 | `calculate_period_return` | fund_code, start_date, end_date | 区间收益率、最大回撤、期间天数 |
 | `get_top_holdings` | fund_code, report_date（可选）, top_n | 指定报告期的前 N 大持仓 |
@@ -134,6 +135,7 @@ llm_with_tools = llm.bind_tools(tools)
 ## 8. 错误处理
 
 - 基金代码不存在：工具返回 `{"error": "fund_not_found"}`，模型向用户说明。
+- 名称匹配到多只基金：返回 `{"error": "ambiguous_fund", "candidates": [...]}`。
 - 日期格式错误：工具返回 `{"error": "invalid_date"}`。
 - 区间内没有净值：返回 `{"error": "no_nav_data"}`。
 - 工具执行异常：捕获异常并转成错误信息，不让整个 Agent 崩溃。

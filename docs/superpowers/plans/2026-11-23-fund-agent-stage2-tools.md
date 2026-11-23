@@ -81,9 +81,9 @@ Run: `.venv\Scripts\python -m pip install -e ".[dev]"`
 `data/market/fund_profiles.csv`：
 
 ```csv
-fund_code,fund_name,fund_type,risk_level,manager,inception_date
-001234,示例稳健增利混合型证券投资基金,混合型,R3,张三,2020-03-18
-005678,示例科技成长股票型证券投资基金,股票型,R4,李四,2021-06-01
+fund_code,fund_name,short_name,fund_type,risk_level,manager,inception_date
+001234,示例稳健增利混合型证券投资基金,示例基金A,混合型,R3,张三,2020-03-18
+005678,示例科技成长股票型证券投资基金,示例基金B,股票型,R4,李四,2021-06-01
 ```
 
 `data/market/nav_history.csv`：
@@ -275,6 +275,7 @@ git commit -m "feat(analytics): 添加收益率与最大回撤计算"
 
 ```python
 get_fund_profile(fund_code: str) -> dict | None
+find_funds(keyword: str) -> list[dict]
 get_nav_history(fund_code: str, start_date: str, end_date: str) -> list[dict]
 get_top_holdings(fund_code: str, report_date: str | None = None, top_n: int = 10) -> list[dict]
 ```
@@ -292,8 +293,8 @@ def _write_csv(path, text):
 def test_csv_repository(tmp_path):
     _write_csv(
         tmp_path / "fund_profiles.csv",
-        "fund_code,fund_name,fund_type,risk_level,manager,inception_date\n"
-        "001234,示例基金A,混合型,R3,张三,2020-03-18\n",
+        "fund_code,fund_name,short_name,fund_type,risk_level,manager,inception_date\n"
+        "001234,示例基金A,示例基金A,混合型,R3,张三,2020-03-18\n",
     )
     _write_csv(
         tmp_path / "nav_history.csv",
@@ -313,6 +314,7 @@ def test_csv_repository(tmp_path):
     repo = CsvFundDataRepository(tmp_path)
     assert repo.get_fund_profile("001234")["fund_name"] == "示例基金A"
     assert repo.get_fund_profile("999999") is None
+    assert repo.find_funds("示例基金A")[0]["fund_code"] == "001234"
     nav = repo.get_nav_history("001234", "2026-09-01", "2026-11-30")
     assert [row["nav"] for row in nav] == [1.3, 1.38]
     holdings = repo.get_top_holdings("001234", None, 1)
@@ -338,6 +340,8 @@ from typing import Protocol
 
 class FundDataRepository(Protocol):
     def get_fund_profile(self, fund_code: str) -> dict | None: ...
+
+    def find_funds(self, keyword: str) -> list[dict]: ...
 
     def get_nav_history(
         self, fund_code: str, start_date: str, end_date: str
@@ -378,6 +382,23 @@ class CsvFundDataRepository:
             if key in row:
                 row[key] = str(row[key])
         return row
+
+    def find_funds(self, keyword: str) -> list[dict]:
+        kw = keyword.strip()
+        mask = (
+            self.profiles["fund_code"].astype(str).str.contains(kw, case=False, regex=False)
+            | self.profiles["fund_name"].str.contains(kw, case=False, regex=False)
+            | self.profiles["short_name"].str.contains(kw, case=False, regex=False)
+        )
+        rows = self.profiles[mask]
+        return [
+            {
+                "fund_code": row.fund_code,
+                "fund_name": row.fund_name,
+                "short_name": row.short_name,
+            }
+            for row in rows.itertuples()
+        ]
 
     def get_nav_history(
         self, fund_code: str, start_date: str, end_date: str
@@ -454,6 +475,11 @@ class FakeRepo:
             return None
         return {"fund_code": "001234", "fund_name": "示例基金A", "risk_level": "R3"}
 
+    def find_funds(self, keyword):
+        if keyword in {"001234", "示例基金A"}:
+            return [{"fund_code": "001234", "fund_name": "示例基金A", "short_name": "示例基金A"}]
+        return []
+
     def get_nav_history(self, fund_code, start_date, end_date):
         return [
             {"trade_date": "2026-08-20", "nav": 1.18},
@@ -500,6 +526,14 @@ def test_tool_error_for_unknown_fund():
     tools = {tool.name: tool for tool in build_tools(FakeRepo())}
     result = tools["get_fund_profile"].invoke({"fund_code": "999999"})
     assert result["error"] == "fund_not_found"
+
+
+def test_tool_resolves_fund_name():
+    tools = {tool.name: tool for tool in build_tools(FakeRepo())}
+    result = tools["calculate_period_return"].invoke(
+        {"fund_code": "示例基金A", "start_date": "2026-08-20", "end_date": "2026-11-20"}
+    )
+    assert result["fund_code"] == "001234"
 ```
 
 - [ ] **Step 2: 运行测试确认失败**
@@ -521,7 +555,7 @@ from fund_agent.domains.analytics.repository import FundDataRepository
 
 
 class FundCodeArgs(BaseModel):
-    fund_code: str = Field(description="基金代码，例如 001234")
+    fund_code: str = Field(description="基金代码或名称，例如 005678 或 示例基金B")
 
 
 class DateRangeArgs(FundCodeArgs):
@@ -537,9 +571,23 @@ class HoldingsArgs(FundCodeArgs):
 
 
 def build_tools(repo: FundDataRepository) -> list[BaseTool]:
+    def resolve_code(query: str) -> tuple[str | None, str, list[dict]]:
+        query = query.strip()
+        if repo.get_fund_profile(query) is not None:
+            return query, "", []
+        matches = repo.find_funds(query)
+        if len(matches) == 1:
+            return matches[0]["fund_code"], "", matches
+        if len(matches) > 1:
+            return None, "ambiguous_fund", matches
+        return None, "fund_not_found", []
+
     @tool("get_fund_profile", args_schema=FundCodeArgs)
     def get_fund_profile(fund_code: str) -> dict:
         """查询基金基本信息，包括类型、风险等级和基金经理。"""
+        fund_code, error, candidates = resolve_code(fund_code)
+        if fund_code is None:
+            return {"error": error, "candidates": candidates}
         profile = repo.get_fund_profile(fund_code)
         if profile is None:
             return {"error": "fund_not_found", "fund_code": fund_code}
@@ -548,6 +596,9 @@ def build_tools(repo: FundDataRepository) -> list[BaseTool]:
     @tool("get_nav_history", args_schema=DateRangeArgs)
     def get_nav_history(fund_code: str, start_date: str, end_date: str) -> dict:
         """查询基金在指定日期区间内的历史净值。"""
+        fund_code, error, candidates = resolve_code(fund_code)
+        if fund_code is None:
+            return {"error": error, "candidates": candidates}
         rows = repo.get_nav_history(fund_code, start_date, end_date)
         if not rows:
             return {
@@ -568,6 +619,9 @@ def build_tools(repo: FundDataRepository) -> list[BaseTool]:
         fund_code: str, start_date: str, end_date: str
     ) -> dict:
         """计算基金指定区间的收益率与最大回撤，回答收益类问题优先使用本工具。"""
+        fund_code, error, candidates = resolve_code(fund_code)
+        if fund_code is None:
+            return {"error": error, "candidates": candidates}
         rows = repo.get_nav_history(fund_code, start_date, end_date)
         result = calculate_performance(rows)
         result["fund_code"] = fund_code
@@ -578,6 +632,9 @@ def build_tools(repo: FundDataRepository) -> list[BaseTool]:
         fund_code: str, report_date: str | None = None, top_n: int = 10
     ) -> dict:
         """查询基金指定报告期的前 N 大持仓，并汇总这些持仓的权重合计。"""
+        fund_code, error, candidates = resolve_code(fund_code)
+        if fund_code is None:
+            return {"error": error, "candidates": candidates}
         rows = repo.get_top_holdings(fund_code, report_date, top_n)
         if not rows:
             return {"error": "no_holdings_data", "fund_code": fund_code}
@@ -601,7 +658,7 @@ def build_tools(repo: FundDataRepository) -> list[BaseTool]:
 
 Run: `.venv\Scripts\python -m pytest tests/test_analytics_tools.py -v`
 
-Expected: 2 passed。
+Expected: 3 passed。
 
 - [ ] **Step 5: 提交**
 

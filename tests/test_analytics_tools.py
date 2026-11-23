@@ -11,6 +11,17 @@ class FakeRepo:
             return None
         return {"fund_code": "001234", "fund_name": "示例基金A", "risk_level": "R3"}
 
+    def find_funds(self, keyword):
+        if keyword in {"001234", "示例基金A"}:
+            return [
+                {
+                    "fund_code": "001234",
+                    "fund_name": "示例基金A",
+                    "short_name": "示例基金A",
+                }
+            ]
+        return []
+
     def get_nav_history(self, fund_code, start_date, end_date):
         return [
             {"trade_date": "2026-08-20", "nav": 1.18},
@@ -59,3 +70,16 @@ def test_tool_error_for_unknown_fund():
     tools = {tool.name: tool for tool in build_tools(FakeRepo())}
     result = tools["get_fund_profile"].invoke({"fund_code": "999999"})
     assert result["error"] == "fund_not_found"
+
+
+def test_tool_resolves_fund_name():
+    """工具应接受基金短名，并解析成基金代码。"""
+    tools = {tool.name: tool for tool in build_tools(FakeRepo())}
+    result = tools["calculate_period_return"].invoke(
+        {
+            "fund_code": "示例基金A",
+            "start_date": "2026-08-20",
+            "end_date": "2026-11-20",
+        }
+    )
+    assert result["fund_code"] == "001234"
