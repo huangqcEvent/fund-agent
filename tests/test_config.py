@@ -1,0 +1,23 @@
+"""配置模块的单元测试。"""
+
+from fund_agent.config import Settings, get_settings
+
+
+def test_defaults():
+    """未设置任何环境变量时，应返回文档中约定的默认值。"""
+    settings = Settings()
+    assert settings.deepseek_base_url == "https://api.deepseek.com"
+    assert settings.deepseek_model == "deepseek-chat"
+    assert settings.embedding_model == "BAAI/bge-small-zh-v1.5"
+
+
+def test_env_override(monkeypatch):
+    """环境变量应能覆盖默认配置。"""
+    monkeypatch.setenv("DEEPSEEK_API_KEY", "sk-test")
+    monkeypatch.setenv("DEEPSEEK_MODEL", "deepseek-reasoner")
+    get_settings.cache_clear()
+    settings = get_settings()
+    assert settings.deepseek_api_key == "sk-test"
+    assert settings.deepseek_model == "deepseek-reasoner"
+    # 测试结束清理缓存，避免影响其他测试。
+    get_settings.cache_clear()
