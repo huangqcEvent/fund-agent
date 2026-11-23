@@ -3,9 +3,10 @@
 # 字节码缓存，不入库
 __pycache__/
 *.pyc
+# 构建产物与 IDE 配置
+*.egg-info/
+.idea/
 # 密钥文件，不入库（模板见 .env.example）
 .env
-# 本地向量库，可随时重建，不入库
-.vectorstore/
 # pytest 缓存
 .pytest_cache/

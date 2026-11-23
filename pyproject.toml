@@ -15,7 +15,8 @@ requires-python = ">=3.11"
 dependencies = [
   "langchain>=0.3",              # LangChain 核心编排
   "langchain-openai>=0.2",       # DeepSeek 走 OpenAI 兼容协议
-  "langchain-chroma>=0.1",       # 本地向量数据库 Chroma
+  "langchain-postgres>=0.0.19",  # PostgreSQL 的 PGVector 向量库
+  "psycopg[binary]>=3.2",        # PostgreSQL 驱动
   "langchain-text-splitters>=0.3", # 文本切分器
   "fastembed>=0.4",              # 本地中文向量化（ONNX，免 PyTorch）
   "pydantic-settings>=2.4",      # 配置加载，类比 Java 的 @ConfigurationProperties

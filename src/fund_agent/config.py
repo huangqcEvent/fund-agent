@@ -30,8 +30,11 @@ class Settings(BaseSettings):
     embedding_model: str = "BAAI/bge-small-zh-v1.5"
     # 待入库的基金文档目录。
     data_dir: str = "data/funds"
-    # 本地向量库持久化目录。
-    vector_dir: str = ".vectorstore"
+    # PostgreSQL + pgvector 连接串（SQLAlchemy 格式，驱动用 psycopg）。
+    # 类比 Java 里的 JDBC URL。
+    database_url: str = "postgresql+psycopg://postgres:postgres@localhost:5432/fund_agent"
+    # PGVector 的集合（表）名，同一数据库下可用不同集合隔离不同业务。
+    pg_collection_name: str = "fund_docs"
     # 采样温度：0.0 表示结果更稳定、更适合事实问答。
     temperature: float = 0.0
 
