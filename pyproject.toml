@@ -34,6 +34,7 @@ dev = ["pytest>=8.0"]
 [project.scripts]
 fund-agent = "fund_agent.cli:main"
 fund-agent-ingest = "fund_agent.ingest:main"
+fund-agent-analyst = "fund_agent.analyst_cli:main"
 
 # src 布局：告诉打包工具去 src 目录下找包，类比 Java 的 src/main/java
 [tool.setuptools.packages.find]

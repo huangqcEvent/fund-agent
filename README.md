@@ -35,3 +35,19 @@ copy .env.example .env
 .venv\Scripts\fund-agent-ingest
 .venv\Scripts\fund-agent
 ```
+
+## 阶段 2：基金分析助手（工具调用）
+
+阶段 2 增加了基金档案、净值、收益率和持仓查询工具。Agent 会自己决定调用哪个工具，并用代码计算收益率和最大回撤。
+
+交互式使用：
+
+```powershell
+.venv\Scripts\fund-agent-analyst
+```
+
+单次提问：
+
+```powershell
+.venv\Scripts\fund-agent-analyst --question "示例基金B从2026-08-20到2026-11-20的收益率和最大回撤是多少？"
+```
