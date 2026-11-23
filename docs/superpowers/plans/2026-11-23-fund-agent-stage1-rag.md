@@ -4,9 +4,9 @@
 
 **Goal:** 完成基金文档 RAG 问答的第一里程碑：加载示例基金文档、建立本地向量库、用 DeepSeek 带引用回答问题。
 
-**Architecture:** 采用 src 布局的 Python 包，LangChain LCEL 组合「检索 -> 格式化 -> 提示词 -> 模型 -> 字符串输出」，Chroma 做本地向量库，fastembed 做本地中文向量化。
+**Architecture:** 采用 src 布局的 Python 包，LangChain LCEL 组合「检索 -> 格式化 -> 提示词 -> 模型 -> 字符串输出」，PostgreSQL + pgvector 做向量库，fastembed 做本地中文向量化。
 
-**Tech Stack:** Python 3.14（兼容则用，否则 3.12）、LangChain、langchain-openai、langchain-chroma、fastembed、pydantic-settings、pytest、rich。
+**Tech Stack:** Python 3.14（兼容则用，否则 3.12）、LangChain、langchain-openai、langchain-postgres、psycopg、fastembed、pydantic-settings、pytest、rich。
 
 **Spec:** ../specs/2026-11-23-fund-agent-design.md
 
@@ -16,7 +16,8 @@
 - DeepSeek 走 OpenAI 兼容协议，默认 base_url `https://api.deepseek.com`，默认模型 `deepseek-chat`。
 - embedding 默认 `BAAI/bge-small-zh-v1.5`，使用本地 fastembed，不依赖 PyTorch。
 - `.env` 不入库，`.env.example` 入库。
-- 数据目录 `data/funds`，向量库目录 `.vectorstore`（两者均不入库）。
+- 数据目录 `data/funds`（不入库）；向量库存 PostgreSQL + pgvector，连接串与集合名走 `.env`。
+- 运行前需在目标数据库执行 `CREATE EXTENSION IF NOT EXISTS vector;`（或使用 `scripts/setup_pgvector.sql`）。
 - 所有代码通过 `fund_agent.` 包名导入（src 布局），必须执行 `pip install -e .` 后运行。
 
 ---
@@ -51,7 +52,8 @@ requires-python = ">=3.11"
 dependencies = [
   "langchain>=0.3",
   "langchain-openai>=0.2",
-  "langchain-chroma>=0.1",
+  "langchain-postgres>=0.0.19",
+  "psycopg[binary]>=3.2",
   "langchain-text-splitters>=0.3",
   "fastembed>=0.4",
   "pydantic-settings>=2.4",
@@ -92,7 +94,8 @@ DEEPSEEK_BASE_URL=https://api.deepseek.com
 DEEPSEEK_MODEL=deepseek-chat
 EMBEDDING_MODEL=BAAI/bge-small-zh-v1.5
 DATA_DIR=data/funds
-VECTOR_DIR=.vectorstore
+DATABASE_URL=postgresql+psycopg://postgres:postgres@localhost:5432/fund_agent
+PG_COLLECTION_NAME=fund_docs
 TEMPERATURE=0.0
 ```
 
@@ -122,7 +125,7 @@ Run:
 ```powershell
 .venv\Scripts\python -m pip install --upgrade pip
 .venv\Scripts\python -m pip install -e ".[dev]"
-.venv\Scripts\python -c "import langchain, langchain_openai, langchain_chroma, fastembed, pydantic_settings, rich; print('ok')"
+.venv\Scripts\python -c "import langchain, langchain_openai, langchain_postgres, fastembed, pydantic_settings, rich; print('ok')"
 ```
 
 Expected: 输出 `ok`，无报错。
@@ -197,7 +200,8 @@ class Settings(BaseSettings):
     deepseek_model: str = "deepseek-chat"
     embedding_model: str = "BAAI/bge-small-zh-v1.5"
     data_dir: str = "data/funds"
-    vector_dir: str = ".vectorstore"
+    database_url: str = "postgresql+psycopg://postgres:postgres@localhost:5432/fund_agent"
+    pg_collection_name: str = "fund_docs"
     temperature: float = 0.0
 
 
@@ -460,7 +464,7 @@ git commit -m "feat(core): 添加 DeepSeek LLM 工厂"
 
 **Interfaces:**
 - Consumes: `load_fund_documents(data_dir)`, `build_embeddings(model_name)`, `Settings`。
-- Produces: `split_documents(docs, chunk_size=800, chunk_overlap=100) -> list[Document]`、`build_vectorstore(chunks, embeddings, persist_dir) -> Chroma`、`load_vectorstore(embeddings, persist_dir) -> Chroma`、`ingest(data_dir=None, persist_dir=None) -> tuple[int, str]`。
+- Produces: `split_documents(docs, chunk_size=800, chunk_overlap=100) -> list[Document]`、`build_vectorstore(chunks, embeddings, database_url, collection_name) -> PGVector`、`load_vectorstore(embeddings, database_url, collection_name) -> PGVector`、`ingest(data_dir=None, database_url=None, collection_name=None) -> tuple[int, str]`。
 
 - [ ] **Step 1: 写失败测试**
 
@@ -478,20 +482,22 @@ def test_split_documents_preserves_metadata():
 def test_build_vectorstore(monkeypatch):
     captured = {}
 
-    def fake_from_documents(documents, embedding, persist_directory):
+    def fake_from_documents(documents, embedding, connection, collection_name, **kwargs):
         captured["documents"] = documents
-        captured["persist_directory"] = persist_directory
+        captured["connection"] = connection
+        captured["collection_name"] = collection_name
         return "fake-store"
 
     monkeypatch.setattr(
-        "fund_agent.domains.qa.ingest.Chroma.from_documents",
+        "fund_agent.domains.qa.ingest.PGVector.from_documents",
         fake_from_documents,
     )
     chunks = [Document(page_content="x")]
-    store = build_vectorstore(chunks, "fake-emb", "fake-dir")
+    store = build_vectorstore(chunks, "fake-emb", "fake-url", "fake-collection")
 
     assert store == "fake-store"
-    assert captured["persist_directory"] == "fake-dir"
+    assert captured["connection"] == "fake-url"
+    assert captured["collection_name"] == "fake-collection"
 ```
 
 - [ ] **Step 2: 运行测试确认失败**
@@ -505,13 +511,15 @@ Expected: FAIL（`split_documents` 不存在）。
 `src/fund_agent/core/vectorstore.py`：
 
 ```python
-from langchain_chroma import Chroma
+from langchain_postgres import PGVector
 
 
-def load_vectorstore(embeddings, persist_dir: str) -> Chroma:
-    return Chroma(
-        persist_directory=str(persist_dir),
-        embedding_function=embeddings,
+def load_vectorstore(embeddings, database_url: str, collection_name: str) -> PGVector:
+    return PGVector(
+        embeddings=embeddings,
+        connection=database_url,
+        collection_name=collection_name,
+        use_jsonb=True,
     )
 ```
 
@@ -520,7 +528,7 @@ def load_vectorstore(embeddings, persist_dir: str) -> Chroma:
 ```python
 from pathlib import Path
 
-from langchain_chroma import Chroma
+from langchain_postgres import PGVector
 from langchain_text_splitters import RecursiveCharacterTextSplitter
 
 from fund_agent.config import get_settings
@@ -537,23 +545,26 @@ def split_documents(docs, chunk_size: int = 800, chunk_overlap: int = 100):
     return splitter.split_documents(docs)
 
 
-def build_vectorstore(chunks, embeddings, persist_dir: str) -> Chroma:
-    return Chroma.from_documents(
+def build_vectorstore(chunks, embeddings, database_url: str, collection_name: str) -> PGVector:
+    return PGVector.from_documents(
         documents=chunks,
         embedding=embeddings,
-        persist_directory=str(persist_dir),
+        connection=database_url,
+        collection_name=collection_name,
+        use_jsonb=True,
     )
 
 
-def ingest(data_dir: str | None = None, persist_dir: str | None = None) -> tuple[int, str]:
+def ingest(data_dir: str | None = None, database_url: str | None = None, collection_name: str | None = None) -> tuple[int, str]:
     settings = get_settings()
     data_dir = Path(data_dir or settings.data_dir)
-    persist_dir = Path(persist_dir or settings.vector_dir)
+    database_url = database_url or settings.database_url
+    collection_name = collection_name or settings.pg_collection_name
     embeddings = build_embeddings(settings.embedding_model)
     docs = load_fund_documents(data_dir)
     chunks = split_documents(docs)
-    build_vectorstore(chunks, embeddings, persist_dir)
-    return len(chunks), str(persist_dir)
+    build_vectorstore(chunks, embeddings, database_url, collection_name)
+    return len(chunks), collection_name
 ```
 
 `src/fund_agent/ingest.py`：
@@ -568,8 +579,8 @@ from fund_agent.domains.qa.ingest import ingest
 def main() -> None:
     load_dotenv()
     console = Console()
-    count, persist_dir = ingest()
-    console.print(f"[green]已入库 {count} 个文档块，向量库位置：{persist_dir}[/green]")
+    count, collection_name = ingest()
+    console.print(f"[green]已入库 {count} 个文档块，集合名：{collection_name}[/green]")
 
 
 if __name__ == "__main__":
@@ -732,7 +743,9 @@ def main() -> None:
         raise SystemExit(1)
 
     embeddings = build_embeddings(settings.embedding_model)
-    store = load_vectorstore(embeddings, settings.vector_dir)
+    store = load_vectorstore(
+        embeddings, settings.database_url, settings.pg_collection_name
+    )
     retriever = store.as_retriever(search_kwargs={"k": 4})
     chain = build_qa_chain(build_llm(settings), retriever)
 

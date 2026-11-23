@@ -63,7 +63,7 @@ Java 类比：状态机与工作流编排。
 ## 5. 技术栈与依赖
 
 - Python：优先使用现有 Python 3.14 创建 venv；若个别依赖未提供兼容轮子，回退安装 Python 3.12。
-- 框架：langchain、langchain-openai、langgraph、langchain-chroma。
+- 框架：langchain、langchain-openai、langgraph、langchain-postgres、psycopg。
 - 数据与工具：pandas、python-dotenv、rich、pytest。
 - 向量化：阶段 1 使用本地轻量 fastembed（ONNX 版 BGE 中文小模型，免装 PyTorch），后续可替换为国内 embedding API。
 - 大模型：DeepSeek deepseek-chat，走 OpenAI 兼容协议，base_url 与 key 通过 .env 配置。
@@ -95,7 +95,7 @@ src 布局对应 Java 的 src/main 与 src/test 分离，domains 下每个子目
 
 ## 7. 数据流与错误处理
 
-阶段 1 主链路：CLI 问题 -> 加载文档 -> 切分 -> 向量化 -> 存入 Chroma -> 检索 -> 拼 prompt -> DeepSeek -> 带引用回答。
+阶段 1 主链路：CLI 问题 -> 加载文档 -> 切分 -> 向量化 -> 存入 PostgreSQL pgvector -> 检索 -> 拼 prompt -> DeepSeek -> 带引用回答。
 
 错误处理：统一异常 FundAgentError；启动时校验配置，缺失 key 时给出清晰提示；模型调用加重试与超时；关键步骤记录结构化日志。
 
