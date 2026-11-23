@@ -1,0 +1,11 @@
+# Python 虚拟环境，不入库
+.venv/
+# 字节码缓存，不入库
+__pycache__/
+*.pyc
+# 密钥文件，不入库（模板见 .env.example）
+.env
+# 本地向量库，可随时重建，不入库
+.vectorstore/
+# pytest 缓存
+.pytest_cache/
