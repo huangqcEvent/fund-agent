@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>方德 · 私募 AI 专家</title>
+    <link rel="stylesheet" href="/static/styles.css" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <aside class="sidebar">
+        <div class="brand">
+          <div class="brand-mark">方</div>
+          <div>
+            <strong>私募 AI 专家</strong>
+            <span>Agentic Workflow Demo</span>
+          </div>
+        </div>
+
+        <button id="new-session" class="new-session">＋ 新建会话</button>
+
+        <div class="session-box">
+          <span class="eyebrow">当前会话</span>
+          <code id="session-id"></code>
+        </div>
+
+        <div class="section-label">面试场景</div>
+        <div class="scenario-list" id="scenario-list">
+          <button data-message="方德稳健增利一号的管理费、锁定期和近一年收益是多少？">
+            <b>01</b><span>单产品查询</span>
+          </button>
+          <button data-message="对比方德稳健增利一号和方德科技成长二号的最大回撤、近一年收益和起投额。">
+            <b>02</b><span>多产品对比</span>
+          </button>
+          <button data-message="帮我推荐几款产品">
+            <b>03</b><span>推荐 · 第一步</span>
+          </button>
+          <button data-message="100万，中等风险，1年">
+            <b>04</b><span>推荐 · 补充画像</span>
+          </button>
+          <button data-message="怎么把方德稳健增利一号推荐给一个稳健型客户？">
+            <b>05</b><span>销售话术</span>
+          </button>
+          <button data-message="今天天气怎么样？">
+            <b>06</b><span>非投资问题</span>
+          </button>
+        </div>
+
+        <div class="sidebar-footer">
+          <span class="status-dot"></span>
+          <span id="health-text">正在连接服务…</span>
+        </div>
+      </aside>
+
+      <main class="chat-panel">
+        <header class="chat-header">
+          <div>
+            <span class="eyebrow">PRIVATE FUND SALES COPILOT</span>
+            <h1>基金产品智能助手</h1>
+          </div>
+          <div class="header-badge">6 类意图 · RAG · Tools · Memory</div>
+        </header>
+
+        <div class="messages" id="messages">
+          <div class="empty-state" id="empty-state">
+            <div class="empty-icon">方</div>
+            <h2>从一个真实业务问题开始</h2>
+            <p>左侧场景可以直接运行。推荐场景请按 03 → 04 的顺序体验澄清恢复。</p>
+          </div>
+        </div>
+
+        <form class="composer" id="chat-form">
+          <textarea
+            id="message-input"
+            rows="1"
+            placeholder="例如：方德稳健增利一号的管理费和近一年收益是多少？"
+          ></textarea>
+          <button type="submit" id="send-button">发送</button>
+        </form>
+        <div class="composer-hint">本地 mock 数据，仅用于面试演示，不构成投资建议。</div>
+      </main>
+
+      <aside class="trace-panel">
+        <header class="trace-header">
+          <div>
+            <span class="eyebrow">LIVE EXECUTION</span>
+            <h2>执行轨迹</h2>
+          </div>
+          <span class="latency" id="trace-latency">—</span>
+        </header>
+
+        <div class="trace-empty" id="trace-empty">
+          <div class="trace-ring"></div>
+          <p>发送消息后，这里会展示意图、工具调用、知识来源和状态。</p>
+        </div>
+
+        <div class="trace-content" id="trace-content" hidden>
+          <section>
+            <h3>意图</h3>
+            <div id="trace-intent" class="pill"></div>
+          </section>
+          <section>
+            <h3>改写后的问题</h3>
+            <p id="trace-query" class="trace-text"></p>
+          </section>
+          <section>
+            <h3>缺失字段</h3>
+            <div id="trace-missing" class="chip-list"></div>
+          </section>
+          <section>
+            <h3>工具调用</h3>
+            <div id="trace-tools" class="tool-list"></div>
+          </section>
+          <section>
+            <h3>知识来源</h3>
+            <div id="trace-sources" class="chip-list"></div>
+          </section>
+          <section>
+            <h3>状态快照</h3>
+            <pre id="trace-state"></pre>
+          </section>
+        </div>
+      </aside>
+    </div>
+
+    <script src="/static/app.js"></script>
+  </body>
+</html>

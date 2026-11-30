@@ -2,9 +2,12 @@
 
 import time
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 from dotenv import load_dotenv
 from fastapi import FastAPI
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 from langchain_core.messages import HumanMessage
 from pydantic import BaseModel
 
@@ -27,6 +30,7 @@ from fund_agent.domains.sales.single_query import (
 from fund_agent.domains.sales.graph import build_default_sales_graph
 
 load_dotenv(dotenv_path=PROJECT_ROOT / ".env")
+WEB_DIR = Path(__file__).parent / "web"
 
 
 class ChatRequest(BaseModel):
@@ -100,6 +104,11 @@ def create_app(graph=None) -> FastAPI:
     app.state.external_graph = graph
     app.state.graph = graph
     app.state.checkpointer_mode = "injected" if graph is not None else "unknown"
+    app.mount("/static", StaticFiles(directory=WEB_DIR), name="static")
+
+    @app.get("/", include_in_schema=False)
+    def index():
+        return FileResponse(WEB_DIR / "index.html")
 
     def get_graph():
         if app.state.graph is None:
