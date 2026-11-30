@@ -106,3 +106,19 @@ copy .env.example .env
 ```
 
 第二轮会恢复推荐意图，输出完整的客户画像，并把 `clarification_pending` 置为 `false`。
+
+### 阶段 4B：销售知识库与单产品查询
+
+先入库销售知识：
+
+```powershell
+.venv\Scripts\fund-agent-sales-ingest
+```
+
+再调用 `/chat`：
+
+```json
+{"session_id": "demo-single", "message": "方德稳健增利一号的管理费、锁定期和近一年收益是多少？"}
+```
+
+回答会包含产品要素、业绩数据、数据日期和知识来源。

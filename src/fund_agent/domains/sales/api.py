@@ -6,8 +6,15 @@ from langchain_core.messages import HumanMessage
 from langgraph.checkpoint.memory import MemorySaver
 from pydantic import BaseModel
 
-from fund_agent.config import PROJECT_ROOT, get_settings
+from fund_agent.config import PROJECT_ROOT, get_settings, resolve_project_path
 from fund_agent.core.llm import build_llm
+from fund_agent.domains.analytics.csv_repository import CsvFundDataRepository
+from fund_agent.domains.sales.knowledge import retrieve_sales_knowledge
+from fund_agent.domains.sales.repository import SalesProductRepository
+from fund_agent.domains.sales.single_query import (
+    SalesProductService,
+    build_product_query_parser,
+)
 from fund_agent.domains.sales.graph import build_default_sales_graph
 
 load_dotenv(dotenv_path=PROJECT_ROOT / ".env")
@@ -33,8 +40,20 @@ def create_app(graph=None) -> FastAPI:
         # 延迟构建：导入 app 时不需要 API key，第一次聊天时才创建默认图。
         if graph_holder["graph"] is None:
             settings = get_settings()
+            llm = build_llm(settings)
+            market_dir = resolve_project_path(settings.market_data_dir)
+            analytics_repo = CsvFundDataRepository(market_dir)
+            product_repo = SalesProductRepository(market_dir)
+            service = SalesProductService(
+                product_repo,
+                analytics_repo,
+                retrieve_sales_knowledge,
+                build_product_query_parser(llm),
+            )
             graph_holder["graph"] = build_default_sales_graph(
-                build_llm(settings), MemorySaver()
+                llm,
+                MemorySaver(),
+                single_handler=service.handle_single,
             )
         return graph_holder["graph"]
 

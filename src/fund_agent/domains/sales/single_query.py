@@ -3,7 +3,11 @@
 from langchain_core.prompts import ChatPromptTemplate, MessagesPlaceholder
 from pydantic import BaseModel
 
-from fund_agent.domains.sales.models import ClientProfile
+SOURCE_LABELS = {
+    "product": "产品资料",
+    "manager": "管理人资料",
+    "dd_notes": "尽调笔记",
+}
 
 
 class ProductQuery(BaseModel):
@@ -58,6 +62,12 @@ class SalesProductService:
             )
         return sources
 
+    def _format_sources(self, docs) -> str:
+        return "；".join(
+            f"{source['title']}（{SOURCE_LABELS.get(source['source_type'], source['source_type'])}）"
+            for source in self._sources(docs)
+        )
+
     def _company_answer(self, company: str, docs) -> dict:
         products = self.product_repo.list_products(company=company)
         if not products:
@@ -70,9 +80,7 @@ class SalesProductService:
                     f"{item['strategy']}，风险等级 {item['risk_level']}"
                 )
             answer = "\n".join(lines)
-        answer += "\n\n知识来源：" + "；".join(
-            source["title"] for source in self._sources(docs)
-        )
+        answer += "\n\n知识来源：" + self._format_sources(docs)
         return {
             "branch_result": answer,
             "answer_instruction": "direct",
@@ -99,9 +107,7 @@ class SalesProductService:
                 f"成立以来收益：{float(performance['since_inception_return_pct']):.1f}%",
                 f"最大回撤：{float(performance['max_drawdown_pct']):.1f}%",
                 "",
-                "知识来源：" + "；".join(
-                    source["title"] for source in self._sources(docs)
-                ),
+                "知识来源：" + self._format_sources(docs),
                 "说明：以上为本地面试演示 mock 数据，不构成投资建议。",
             ]
         )
