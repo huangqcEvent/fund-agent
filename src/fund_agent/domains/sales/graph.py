@@ -56,6 +56,9 @@ def build_sales_graph(
     profile_parser: Callable[[list[AnyMessage]], ClientProfile],
     checkpointer,
     single_handler: Callable[[dict], dict] | None = None,
+    compare_handler: Callable[[dict], dict] | None = None,
+    recommend_handler: Callable[[dict], dict] | None = None,
+    sales_handler: Callable[[dict], dict] | None = None,
 ):
     """构造阶段 4A 的销售助手状态图。"""
 
@@ -89,9 +92,13 @@ def build_sales_graph(
         return {"branch_result": BRANCH_RESULTS["single_query"]}
 
     def handle_compare(state: SalesState) -> dict:
+        if compare_handler is not None:
+            return compare_handler(state)
         return {"branch_result": BRANCH_RESULTS["compare"]}
 
     def handle_sales(state: SalesState) -> dict:
+        if sales_handler is not None:
+            return sales_handler(state)
         return {"branch_result": BRANCH_RESULTS["sales_talk"]}
 
     def handle_clarify(state: SalesState) -> dict:
@@ -118,13 +125,19 @@ def build_sales_graph(
             for field in REQUIRED_PROFILE_FIELDS
             if existing.get(field) is None
         ]
-        return {
+        base = {
             "current_client_profile": existing,
             "missing_fields": missing,
             "clarification_pending": bool(missing),
             "pending_intent": "recommend" if missing else "",
             "branch_result": "" if missing else "客户画像已完整，阶段 4C 将生成产品推荐。",
         }
+        if not missing and recommend_handler is not None:
+            result = recommend_handler(
+                {**state, "current_client_profile": existing}
+            )
+            return {**base, **result}
+        return base
 
     def route_after_recommend(state: SalesState) -> str:
         return "clarify" if state.get("missing_fields") else "compose"
@@ -208,11 +221,21 @@ def build_sales_graph(
     return builder.compile(checkpointer=checkpointer)
 
 
-def build_default_sales_graph(llm, checkpointer, single_handler=None):
+def build_default_sales_graph(
+    llm,
+    checkpointer,
+    single_handler=None,
+    compare_handler=None,
+    recommend_handler=None,
+    sales_handler=None,
+):
     """用真实模型构造默认图。"""
     return build_sales_graph(
         build_intent_classifier(llm),
         build_profile_parser(llm),
         checkpointer,
         single_handler=single_handler,
+        compare_handler=compare_handler,
+        recommend_handler=recommend_handler,
+        sales_handler=sales_handler,
     )

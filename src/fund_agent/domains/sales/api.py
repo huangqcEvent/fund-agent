@@ -9,8 +9,14 @@ from pydantic import BaseModel
 from fund_agent.config import PROJECT_ROOT, get_settings, resolve_project_path
 from fund_agent.core.llm import build_llm
 from fund_agent.domains.analytics.csv_repository import CsvFundDataRepository
+from fund_agent.domains.sales.compare import (
+    CompareService,
+    build_compare_query_parser,
+)
 from fund_agent.domains.sales.knowledge import retrieve_sales_knowledge
+from fund_agent.domains.sales.recommend import RecommendService
 from fund_agent.domains.sales.repository import SalesProductRepository
+from fund_agent.domains.sales.sales_talk import SalesTalkService
 from fund_agent.domains.sales.single_query import (
     SalesProductService,
     build_product_query_parser,
@@ -44,16 +50,35 @@ def create_app(graph=None) -> FastAPI:
             market_dir = resolve_project_path(settings.market_data_dir)
             analytics_repo = CsvFundDataRepository(market_dir)
             product_repo = SalesProductRepository(market_dir)
+            product_query_parser = build_product_query_parser(llm)
             service = SalesProductService(
                 product_repo,
                 analytics_repo,
                 retrieve_sales_knowledge,
-                build_product_query_parser(llm),
+                product_query_parser,
+            )
+            compare_service = CompareService(
+                product_repo,
+                retrieve_sales_knowledge,
+                build_compare_query_parser(llm),
+            )
+            recommend_service = RecommendService(
+                product_repo,
+                retrieve_sales_knowledge,
+            )
+            sales_service = SalesTalkService(
+                product_repo,
+                retrieve_sales_knowledge,
+                llm,
+                product_query_parser,
             )
             graph_holder["graph"] = build_default_sales_graph(
                 llm,
                 MemorySaver(),
                 single_handler=service.handle_single,
+                compare_handler=compare_service.handle_compare,
+                recommend_handler=recommend_service.handle_recommend,
+                sales_handler=sales_service.handle_sales,
             )
         return graph_holder["graph"]
 
