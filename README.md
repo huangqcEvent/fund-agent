@@ -98,3 +98,11 @@ copy .env.example .env
 ```json
 {"session_id": "demo", "message": "帮我推荐几款产品"}
 ```
+
+两轮澄清演示：使用同一个 `session_id`，第一轮会追问金额、风险和期限；第二轮发送：
+
+```json
+{"session_id": "demo", "message": "100万，中等风险，1年"}
+```
+
+第二轮会恢复推荐意图，输出完整的客户画像，并把 `clarification_pending` 置为 `false`。
