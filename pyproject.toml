@@ -22,6 +22,8 @@ dependencies = [
   "pydantic-settings>=2.4",      # 配置加载，类比 Java 的 @ConfigurationProperties
   "pydantic>=2.7",               # 工具参数校验，类比 DTO + Bean Validation
   "pandas>=2.2",                 # 阶段 2 的表格数据处理
+  "fastapi>=0.115",              # 阶段 4 的 Web API
+  "uvicorn[standard]>=0.30",     # 启动 FastAPI 服务
   "python-dotenv>=1.0",          # 读取 .env 文件
   "rich>=13.7",                  # 命令行彩色输出
 ]
