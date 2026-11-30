@@ -51,6 +51,8 @@ class Settings(BaseSettings):
     database_url: str = "postgresql+psycopg://postgres:postgres@localhost:5432/fund_agent"
     # PGVector 的集合（表）名，同一数据库下可用不同集合隔离不同业务。
     pg_collection_name: str = "fund_docs"
+    # 销售助手 checkpointer 模式：postgres 或 memory。
+    sales_checkpointer: str = "postgres"
     # 采样温度：0.0 表示结果更稳定、更适合事实问答。
     temperature: float = 0.0
 
