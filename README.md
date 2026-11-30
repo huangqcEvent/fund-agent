@@ -147,3 +147,23 @@ copy .env.example .env
 ```
 
 回答会包含客户适配、风险边界、产品事实、历史业绩口径和合规提示。
+
+## 阶段 4D：Web 界面与持久记忆
+
+一键启动并打开浏览器：
+
+```powershell
+.\start-sales.bat
+```
+
+页面地址：`http://127.0.0.1:8000/`
+
+默认使用 PostgreSQL checkpointer，保存多轮会话；数据库不可用时自动回退到内存模式。`/health` 会显示当前 checkpointer 类型。
+
+面试演示流程和常见追问见 [面试演示指南](docs/interview-sales-demo.md)。
+
+也可以通过脚本跑完整冒烟：
+
+```powershell
+.venv\Scripts\python scripts\smoke_sales.py
+```
