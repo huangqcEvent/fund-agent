@@ -1,0 +1,105 @@
+"""销售助手产品工具。"""
+
+from datetime import datetime
+from zoneinfo import ZoneInfo
+
+from langchain_core.tools import BaseTool, tool
+from pydantic import BaseModel, Field
+
+from fund_agent.domains.analytics.metrics import calculate_performance
+
+
+class FundNameArgs(BaseModel):
+    fund_name: str = Field(description="产品名称、简称或基金代码")
+
+
+class FundCodeArgs(BaseModel):
+    fund_code: str = Field(description="六位基金代码")
+
+
+class PeriodArgs(FundCodeArgs):
+    start_date: str = Field(description="开始日期 YYYY-MM-DD")
+    end_date: str = Field(description="结束日期 YYYY-MM-DD")
+
+
+class ProductListArgs(BaseModel):
+    company: str | None = None
+    strategy: str | None = None
+    max_drawdown: float | None = None
+    min_one_year_return: float | None = None
+
+
+def build_sales_tools(product_repo, analytics_repo, knowledge_retriever) -> list[BaseTool]:
+    """构造私募销售场景的工具集。"""
+
+    @tool("current_time")
+    def current_time() -> dict:
+        """获取当前日期，必须用于解释近一年、今年以来等时间口径。"""
+        now = datetime.now(ZoneInfo("Asia/Shanghai"))
+        return {"date": now.strftime("%Y-%m-%d"), "timezone": "Asia/Shanghai"}
+
+    @tool("get_fund_code", args_schema=FundNameArgs)
+    def get_fund_code(fund_name: str) -> dict:
+        """根据产品名称、简称或代码查询唯一基金代码。"""
+        product = product_repo.find_by_name(fund_name)
+        if product:
+            return {
+                "matched": True,
+                "fund_code": product["fund_code"],
+                "display_name": product["display_name"],
+            }
+        matches = analytics_repo.find_funds(fund_name)
+        if len(matches) == 1:
+            return {
+                "matched": True,
+                "fund_code": matches[0]["fund_code"],
+                "display_name": matches[0]["short_name"],
+            }
+        return {"matched": False, "candidates": matches}
+
+    @tool("get_product_key_elements", args_schema=FundCodeArgs)
+    def get_product_key_elements(fund_code: str) -> dict:
+        """查询费用、起投额、锁定期、开放日和风险等级。"""
+        item = product_repo.get_product_elements(fund_code)
+        return item or {"error": "product_not_found", "fund_code": fund_code}
+
+    @tool("get_fund_performance_data", args_schema=FundCodeArgs)
+    def get_fund_performance_data(fund_code: str) -> dict:
+        """查询产品基本业绩、净值、最大回撤和风险指标。"""
+        item = product_repo.get_performance(fund_code)
+        return item or {"error": "performance_not_found", "fund_code": fund_code}
+
+    @tool("get_fund_performance_over_period", args_schema=PeriodArgs)
+    def get_fund_performance_over_period(
+        fund_code: str, start_date: str, end_date: str
+    ) -> dict:
+        """计算指定区间收益率和最大回撤。"""
+        rows = analytics_repo.get_nav_history(fund_code, start_date, end_date)
+        result = calculate_performance(rows)
+        result["fund_code"] = fund_code
+        return result
+
+    @tool("get_product_list", args_schema=ProductListArgs)
+    def get_product_list(
+        company: str | None = None,
+        strategy: str | None = None,
+        max_drawdown: float | None = None,
+        min_one_year_return: float | None = None,
+    ) -> dict:
+        """按公司和指标筛选产品列表。"""
+        items = product_repo.list_products(
+            company=company,
+            strategy=strategy,
+            max_drawdown=max_drawdown,
+            min_one_year_return=min_one_year_return,
+        )
+        return {"count": len(items), "items": items}
+
+    return [
+        current_time,
+        get_fund_code,
+        get_product_key_elements,
+        get_fund_performance_data,
+        get_fund_performance_over_period,
+        get_product_list,
+    ]

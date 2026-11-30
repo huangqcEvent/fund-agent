@@ -46,6 +46,7 @@ class SalesState(TypedDict):
     branch_result: str
     tool_events: list[dict]
     sources: list[dict]
+    answer_instruction: str
     final_answer: str
     last_answer_summary: str
 
@@ -54,6 +55,7 @@ def build_sales_graph(
     classifier: Callable[[list[AnyMessage]], IntentResult],
     profile_parser: Callable[[list[AnyMessage]], ClientProfile],
     checkpointer,
+    single_handler: Callable[[dict], dict] | None = None,
 ):
     """构造阶段 4A 的销售助手状态图。"""
 
@@ -82,6 +84,8 @@ def build_sales_graph(
         return state.get("current_intent") or "clarify"
 
     def handle_single(state: SalesState) -> dict:
+        if single_handler is not None:
+            return single_handler(state)
         return {"branch_result": BRANCH_RESULTS["single_query"]}
 
     def handle_compare(state: SalesState) -> dict:
@@ -133,8 +137,11 @@ def build_sales_graph(
         return {"messages": [AIMessage(content=question)]}
 
     def compose_answer(state: SalesState) -> dict:
-        result = state.get("branch_result") or "暂未生成业务结果。"
-        answer = f"处理结果：{result}\n\n（阶段 4A 核心流程演示）"
+        if state.get("answer_instruction") == "direct":
+            answer = state.get("branch_result", "")
+        else:
+            result = state.get("branch_result") or "暂未生成业务结果。"
+            answer = f"处理结果：{result}\n\n（阶段 4A 核心流程演示）"
         return {"final_answer": answer}
 
     def summarize(state: SalesState) -> dict:
@@ -201,10 +208,11 @@ def build_sales_graph(
     return builder.compile(checkpointer=checkpointer)
 
 
-def build_default_sales_graph(llm, checkpointer):
+def build_default_sales_graph(llm, checkpointer, single_handler=None):
     """用真实模型构造默认图。"""
     return build_sales_graph(
         build_intent_classifier(llm),
         build_profile_parser(llm),
         checkpointer,
+        single_handler=single_handler,
     )

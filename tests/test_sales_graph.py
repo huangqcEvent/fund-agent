@@ -48,3 +48,23 @@ def test_six_intents_route(intent):
     )
     assert result["current_intent"] == intent
     assert result["final_answer"]
+
+
+def test_single_handler_can_return_direct_answer():
+    """4B 接入真实单产品查询后，composer 应直接使用业务结果。"""
+    graph = build_sales_graph(
+        FakeClassifier("single_query"),
+        FakeProfileParser([ClientProfile()]),
+        MemorySaver(),
+        single_handler=lambda state: {
+            "branch_result": "实时产品查询结果",
+            "answer_instruction": "direct",
+            "sources": [{"title": "001234"}],
+            "tool_events": [],
+        },
+    )
+    result = graph.invoke(
+        {"messages": [HumanMessage(content="产品查询")]},
+        {"configurable": {"thread_id": "single-handler"}},
+    )
+    assert result["final_answer"] == "实时产品查询结果"
