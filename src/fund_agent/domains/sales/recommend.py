@@ -11,17 +11,21 @@ RISK_LIMITS = [
 ]
 
 
+def risk_limit_from_preference(preference: str | None) -> int:
+    text = preference or ""
+    for key, limit in RISK_LIMITS:
+        if key in text:
+            return limit
+    return 3
+
+
 class RecommendService:
     def __init__(self, product_repo, knowledge_retriever):
         self.product_repo = product_repo
         self.knowledge_retriever = knowledge_retriever
 
     def _risk_limit(self, preference: str | None) -> int:
-        text = preference or ""
-        for key, limit in RISK_LIMITS:
-            if key in text:
-                return limit
-        return 3
+        return risk_limit_from_preference(preference)
 
     def handle_recommend(self, state) -> dict:
         profile = state.get("current_client_profile") or {}

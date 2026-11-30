@@ -21,6 +21,7 @@ from fund_agent.domains.sales.compare import (
 )
 from fund_agent.domains.sales.knowledge import retrieve_sales_knowledge
 from fund_agent.domains.sales.recommend import RecommendService
+from fund_agent.domains.sales.recommend_agent import RecommendationAgent
 from fund_agent.domains.sales.repository import SalesProductRepository
 from fund_agent.domains.sales.sales_talk import SalesTalkService
 from fund_agent.domains.sales.single_query import (
@@ -28,6 +29,7 @@ from fund_agent.domains.sales.single_query import (
     build_product_query_parser,
 )
 from fund_agent.domains.sales.graph import build_default_sales_graph
+from fund_agent.domains.sales.tools import build_sales_tools
 
 load_dotenv(dotenv_path=PROJECT_ROOT / ".env")
 WEB_DIR = Path(__file__).parent / "web"
@@ -69,6 +71,17 @@ def build_runtime_graph(checkpointer):
         product_repo,
         retrieve_sales_knowledge,
     )
+    recommend_agent = RecommendationAgent(
+        llm,
+        build_sales_tools(
+            product_repo,
+            analytics_repo,
+            retrieve_sales_knowledge,
+        ),
+        product_repo,
+        retrieve_sales_knowledge,
+        recommend_service,
+    )
     sales_service = SalesTalkService(
         product_repo,
         retrieve_sales_knowledge,
@@ -80,7 +93,7 @@ def build_runtime_graph(checkpointer):
         checkpointer,
         single_handler=service.handle_single,
         compare_handler=compare_service.handle_compare,
-        recommend_handler=recommend_service.handle_recommend,
+        recommend_handler=recommend_agent.handle_recommend,
         sales_handler=sales_service.handle_sales,
     )
 

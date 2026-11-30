@@ -89,6 +89,50 @@
 
 一句话：LangChain 提供零件，LangGraph 负责把零件编排成业务流程。
 
+## 5.1 推荐分支的局部 Agent 具体怎么做
+
+推荐分支不是让模型直接编一段推荐，而是一个显式的 FunctionCalling 循环：
+
+```text
+客户画像完整
+  -> llm.bind_tools(销售工具)
+  -> 模型返回 tool_calls
+  -> 应用执行 current_time / get_product_list /
+     get_product_key_elements / get_fund_performance_data
+  -> ToolMessage 回填
+  -> 模型继续判断，直到给出分析
+  -> structured output 生成推荐模式与推荐理由
+  -> 代码校验基金代码、风险等级和事实数据
+  -> 代码生成最终表格
+```
+
+对应代码在 `sales/recommend_agent.py`。几个关键点：
+
+1. `bind_tools` 把工具 schema 交给模型，由模型决定调用顺序。
+2. 工具结果用 `ToolMessage` 回填，形成标准的 FunctionCalling 对话。
+3. 模型输出只作为“分析草稿”和推荐理由。
+4. 最终推荐代码必须在工具结果中出现过，否则丢弃。
+5. 产品风险等级必须不高于客户风险上限。
+6. 表格中的收益、回撤、起投额全部重新从 Repository 取，不使用模型口算。
+7. Agent 异常时回退到确定性推荐规则，保证演示不中断。
+
+真实冒烟中，模型调用了：
+
+```text
+current_time
+get_product_list
+get_product_key_elements(001234)
+get_product_key_elements(003456)
+get_fund_performance_data(001234)
+get_fund_performance_data(003456)
+```
+
+最终排除了 R4 科技成长产品，只保留与客户中等风险匹配的 R3/R2 产品。
+
+面试时可以这样讲：
+
+> 推荐节点是真正的局部 FunctionCalling Agent，模型自主选择产品和业绩工具；但最终推荐必须经过代码校验，模型不能凭记忆编产品，也不能越过客户风险等级。
+
 ## 6. 关键代码 walkthrough 顺序
 
 面试时不要从 `main` 开始逐个文件念，按「状态 -> 路由 -> 服务 -> 入口」讲。
@@ -150,6 +194,7 @@
 - `single_query.py`：单产品/公司查询。
 - `compare.py`：多产品并行查询和对比表。
 - `recommend.py`：风险匹配和候选排序。
+- `recommend_agent.py`：FunctionCalling 推荐 Agent、工具循环和事实校验。
 - `sales_talk.py`：基于产品事实生成合规话术。
 
 ### 第七步：入口与展示
