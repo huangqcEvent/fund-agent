@@ -122,3 +122,28 @@ copy .env.example .env
 ```
 
 回答会包含产品要素、业绩数据、数据日期和知识来源。
+
+### 阶段 4C：对比、推荐与销售话术
+
+多产品对比：
+
+```json
+{"session_id": "demo-compare", "message": "对比方德稳健增利一号和方德科技成长二号的最大回撤、近一年收益和起投额。"}
+```
+
+推荐场景使用同一个 `session_id`：
+
+```json
+{"session_id": "demo-recommend", "message": "帮我推荐几款产品"}
+{"session_id": "demo-recommend", "message": "100万，中等风险，1年"}
+```
+
+第二轮会输出风险匹配的初步候选，并提示仍需确认最大回撤、流动性和收益目标。
+
+销售话术：
+
+```json
+{"session_id": "demo-sales", "message": "怎么把方德稳健增利一号推荐给一个稳健型客户？"}
+```
+
+回答会包含客户适配、风险边界、产品事实、历史业绩口径和合规提示。
