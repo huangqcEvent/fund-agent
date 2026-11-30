@@ -82,3 +82,19 @@ copy .env.example .env
 ```powershell
 .venv\Scripts\fund-agent-advisor --questions "我想做基金配置" "R3，12个月，5万"
 ```
+
+## 阶段 4A：私募 AI 专家核心接口
+
+阶段 4A 提供 6 类意图路由、会话状态和推荐场景澄清恢复。
+
+```powershell
+.venv\Scripts\fund-agent-sales-api
+```
+
+浏览器访问 `http://127.0.0.1:8000/docs`，调用 `POST /chat`。
+
+请求体：
+
+```json
+{"session_id": "demo", "message": "帮我推荐几款产品"}
+```
