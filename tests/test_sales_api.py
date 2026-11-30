@@ -22,12 +22,16 @@ class FakeGraph:
 
 def test_health_and_chat():
     """健康检查和聊天接口应返回预期结构。"""
-    client = TestClient(create_app(FakeGraph()))
-    assert client.get("/health").json() == {"status": "ok"}
-    response = client.post(
-        "/chat",
-        json={"session_id": "s1", "message": "测试"},
-    )
-    assert response.status_code == 200
-    assert response.json()["answer"] == "测试回答"
-    assert response.json()["intent"] == "single_query"
+    with TestClient(create_app(FakeGraph())) as client:
+        assert client.get("/health").json() == {
+            "status": "ok",
+            "checkpointer": "injected",
+        }
+        response = client.post(
+            "/chat",
+            json={"session_id": "s1", "message": "测试"},
+        )
+        assert response.status_code == 200
+        assert response.json()["answer"] == "测试回答"
+        assert response.json()["intent"] == "single_query"
+        assert response.json()["latency_ms"] >= 0
