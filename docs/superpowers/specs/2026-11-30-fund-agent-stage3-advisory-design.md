@@ -111,7 +111,7 @@ class AdvisoryState(TypedDict):
 - `amount`：可选金额。
 - `goal`：可选目标。
 
-使用 DeepSeek 的结构化输出（Pydantic `RiskProfile`）完成提取。模型没有提取到的字段返回 `None`。
+使用 DeepSeek 的结构化输出（Pydantic `RiskProfile`）完成提取。DeepSeek 不支持默认的 `response_format`，因此使用 `method="function_calling"`。模型没有提取到的字段返回 `None`。
 
 ### route_after_parse
 

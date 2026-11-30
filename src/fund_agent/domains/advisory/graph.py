@@ -153,7 +153,11 @@ def build_advisory_graph(
 
 def build_default_advisory_graph(llm, repo, checkpointer):
     """用真实 DeepSeek 构造默认图。"""
-    profile_llm = llm.with_structured_output(RiskProfile)
+    # DeepSeek 不支持默认的 response_format 结构化输出，
+    # 但支持 function calling，因此显式指定该方法。
+    profile_llm = llm.with_structured_output(
+        RiskProfile, method="function_calling"
+    )
     profile_prompt = ChatPromptTemplate.from_messages(
         [
             (

@@ -549,7 +549,10 @@ def build_advisory_graph(
 
 def build_default_advisory_graph(llm, repo, checkpointer):
     """用真实模型构造默认图。"""
-    profile_llm = llm.with_structured_output(RiskProfile)
+    # DeepSeek 不支持默认 response_format，使用 function calling 做结构化输出。
+    profile_llm = llm.with_structured_output(
+        RiskProfile, method="function_calling"
+    )
     profile_prompt = ChatPromptTemplate.from_messages(
         [
             (
@@ -742,7 +745,7 @@ Expected: 全部通过。
 Run:
 
 ```powershell
-@("我想做基金配置", "R3，12个月，5万", "exit") | .venv\Scripts\fund-agent-advisor
+.venv\Scripts\fund-agent-advisor --questions "我想做基金配置" "R3，12个月，5万"
 ```
 
 Expected:

@@ -76,3 +76,9 @@ copy .env.example .env
 你：R3，12个月，5万
 助手：给出配置表、解释和免责声明
 ```
+
+脚本化多轮（避免 Windows 管道中文编码问题）：
+
+```powershell
+.venv\Scripts\fund-agent-advisor --questions "我想做基金配置" "R3，12个月，5万"
+```

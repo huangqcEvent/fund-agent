@@ -5,6 +5,7 @@
 """
 
 import argparse
+import sys
 import uuid
 
 from dotenv import load_dotenv
@@ -19,6 +20,14 @@ from fund_agent.domains.advisory.graph import build_default_advisory_graph
 from fund_agent.domains.analytics.csv_repository import CsvFundDataRepository
 
 console = Console()
+
+
+def read_question() -> str:
+    """终端交互用 Rich 提示；管道输入用标准 input，便于脚本化测试。"""
+    if sys.stdin.isatty():
+        return console.input("[bold cyan]你[/bold cyan]：").strip()
+    console.print("[bold cyan]你[/bold cyan]：", end="")
+    return input().strip()
 
 
 def print_allocation(allocation: list[dict]) -> None:
@@ -44,6 +53,7 @@ def print_allocation(allocation: list[dict]) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--question", help="只处理一次后退出")
+    parser.add_argument("--questions", nargs="*", help="按顺序处理多轮问题后退出")
     args = parser.parse_args()
 
     load_dotenv(dotenv_path=PROJECT_ROOT / ".env")
@@ -67,9 +77,14 @@ def main() -> None:
         run_turn(args.question)
         return
 
+    if args.questions:
+        for question in args.questions:
+            run_turn(question)
+        return
+
     console.print("[green]基金配置助手已启动，输入 exit 退出[/green]")
     while True:
-        question = console.input("[bold cyan]你[/bold cyan]：").strip()
+        question = read_question()
         if question.lower() in {"exit", "quit"}:
             break
         try:
