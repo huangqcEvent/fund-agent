@@ -51,6 +51,25 @@ class CsvFundDataRepository:
             for row in rows.itertuples()
         ]
 
+    def list_funds(self, max_risk: int | None = None) -> list[dict]:
+        """列出基金，可按最高风险等级过滤。"""
+        rows = self.profiles.copy()
+        if max_risk is not None:
+            risk_numbers = (
+                rows["risk_level"].astype(str).str.extract(r"(\d+)")[0].astype(int)
+            )
+            rows = rows[risk_numbers <= max_risk]
+        return [
+            {
+                "fund_code": row.fund_code,
+                "fund_name": row.fund_name,
+                "short_name": row.short_name,
+                "fund_type": row.fund_type,
+                "risk_level": row.risk_level,
+            }
+            for row in rows.itertuples()
+        ]
+
     def get_nav_history(
         self, fund_code: str, start_date: str, end_date: str
     ) -> list[dict]:
