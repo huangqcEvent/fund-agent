@@ -1,0 +1,5 @@
+fund_code,nav_date,nav,adjusted_nav,one_week_return_pct,one_month_return_pct,three_month_return_pct,six_month_return_pct,one_year_return_pct,since_inception_return_pct,max_drawdown_pct,sharpe,calmar,volatility_pct
+001234,2026-11-20,1.0550,1.0550,0.7,1.2,2.3,3.8,8.2,5.5,-3.5,1.10,1.85,4.2
+005678,2026-11-20,1.3800,1.3800,2.1,4.8,9.5,15.2,18.5,38.0,-12.0,0.95,1.54,18.0
+003456,2026-11-20,1.0295,1.0295,0.1,0.4,0.9,1.8,4.1,2.95,-0.8,1.40,3.69,1.2
+006789,2026-11-20,1.0192,1.0192,0.03,0.13,0.4,0.8,2.0,1.92,-0.1,2.0,10.0,0.2
