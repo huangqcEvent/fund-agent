@@ -162,6 +162,8 @@ copy .env.example .env
 
 面试演示流程和常见追问见 [面试演示指南](docs/interview-sales-demo.md)。
 
+如果主要是面试时口头讲解，而不是现场操作 UI，优先看 [面试讲解稿](docs/interview-talk-guide.md)。
+
 也可以通过脚本跑完整冒烟：
 
 ```powershell
