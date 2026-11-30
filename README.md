@@ -57,3 +57,22 @@ copy .env.example .env
 ```powershell
 .venv\Scripts\fund-agent-analyst --question "示例基金B从2026-08-20到2026-11-20的收益率和最大回撤是多少？"
 ```
+
+## 阶段 3：基金配置建议（LangGraph）
+
+阶段 3 用 LangGraph 组织多轮流程：先收集风险承受能力和投资期限，信息不足时追问，信息完整后生成配置比例和解释。
+
+交互式使用：
+
+```powershell
+.venv\Scripts\fund-agent-advisor
+```
+
+多轮示例：
+
+```text
+你：我想做基金配置
+助手：请补充风险承受能力（R1-R5）、投资期限（多少个月）。
+你：R3，12个月，5万
+助手：给出配置表、解释和免责声明
+```
