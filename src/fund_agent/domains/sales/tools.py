@@ -41,6 +41,15 @@ class ManagerArgs(BaseModel):
     manager_name: str = Field(description="基金经理姓名")
 
 
+class CompanyArgs(BaseModel):
+    company_name: str = Field(description="基金管理人公司名称或登记编号")
+
+
+class DocumentSearchArgs(FundCodeArgs):
+    keyword: str | None = Field(default=None, description="文档标题或备注关键词")
+    limit: int = Field(default=10, ge=1, le=50, description="最多返回文档数")
+
+
 def build_sales_tools(product_repo, analytics_repo, knowledge_retriever) -> list[BaseTool]:
     """构造私募销售场景的工具集。"""
 
@@ -125,6 +134,41 @@ def build_sales_tools(product_repo, analytics_repo, knowledge_retriever) -> list
         items = product_repo.get_products_by_manager(manager_name)
         return {"manager_name": manager_name, "count": len(items), "items": items}
 
+    @tool("get_company_profile", args_schema=CompanyArgs)
+    def get_company_profile(company_name: str) -> dict:
+        """查询基金管理人公司的登记、规模、简介和投资理念。"""
+        item = product_repo.get_company_profile(company_name)
+        return {
+            "company_name": company_name,
+            "found": item is not None,
+            "profile": item,
+        }
+
+    @tool("get_manager_profiles", args_schema=ManagerArgs)
+    def get_manager_profiles(manager_name: str) -> dict:
+        """查询基金经理个人简介、所属管理人和从业资格。"""
+        items = product_repo.get_manager_profiles(manager_name)
+        return {"manager_name": manager_name, "count": len(items), "items": items}
+
+    @tool("search_fund_documents", args_schema=DocumentSearchArgs)
+    def search_fund_documents(
+        fund_code: str,
+        keyword: str | None = None,
+        limit: int = 10,
+    ) -> dict:
+        """查询基金公告、策略跟踪、基本介绍和尽调笔记的元数据。"""
+        items = product_repo.search_fund_documents(
+            fund_code,
+            keyword=keyword,
+            limit=limit,
+        )
+        return {
+            "fund_code": fund_code,
+            "keyword": keyword,
+            "count": len(items),
+            "items": items,
+        }
+
     return [
         current_time,
         get_fund_code,
@@ -135,4 +179,7 @@ def build_sales_tools(product_repo, analytics_repo, knowledge_retriever) -> list
         search_products,
         get_product_performance_history,
         get_manager_products,
+        get_company_profile,
+        get_manager_profiles,
+        search_fund_documents,
     ]

@@ -38,6 +38,26 @@ copy .env.example .env
 
 也可以直接双击项目根目录下的 `start-rag.bat` 启动，它会先切到项目根目录再运行。
 
+## 导入公司 UAT 数据到本地 PostgreSQL
+
+Agent 运行时不直连公司数据库。UAT 只作为离线数据源，导入到独立的
+`uat_snapshot` schema，避免覆盖 `public` 中的演示数据。
+
+```powershell
+# .env 中配置只读的 UAT_DATABASE_URL 后执行
+.venv\Scripts\fund-agent-uat-export --max-funds 20
+
+# 指定产品代码和净值起始日期
+.venv\Scripts\fund-agent-uat-export --fund-codes SEY507,SGZ555 --nav-start-date 2022-01-01
+
+# 切换 Agent 使用 UAT 快照：在 .env 中设置
+# SALES_SCHEMA=uat_snapshot
+```
+
+导出内容包括基金产品、业绩指标、净值历史、管理人公司资料、基金经理资料和
+基金文档元数据。每次导入在事务内替换快照数据，并保留批次历史，避免不同批次
+的产品混在一起。
+
 ## 阶段 2：基金分析助手（工具调用）
 
 阶段 2 增加了基金档案、净值、收益率和持仓查询工具。Agent 会自己决定调用哪个工具，并用代码计算收益率和最大回撤。

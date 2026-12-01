@@ -55,6 +55,13 @@ class Settings(BaseSettings):
     sales_checkpointer: str = "postgres"
     # 销售产品数据源：postgres 或 csv。
     sales_data_source: str = "postgres"
+    # 销售数据所在 PostgreSQL schema。默认使用现有演示数据；
+    # 导入 UAT 快照后可切换为 uat_snapshot，无需复制 Repository 代码。
+    sales_schema: str = "public"
+    # UAT MySQL 只读连接串，仅供离线导入脚本使用，Agent 运行时不直连公司库。
+    uat_database_url: str = ""
+    # UAT 快照写入的 PostgreSQL schema，与 public 演示数据相互隔离。
+    uat_snapshot_schema: str = "uat_snapshot"
     # 采样温度：0.0 表示结果更稳定、更适合事实问答。
     temperature: float = 0.0
 

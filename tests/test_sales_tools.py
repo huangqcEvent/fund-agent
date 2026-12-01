@@ -34,3 +34,13 @@ def test_sales_tools():
     assert history["count"] == 3
     manager = tools["get_manager_products"].invoke({"manager_name": "张三"})
     assert manager["items"][0]["fund_code"] == "001234"
+    company = tools["get_company_profile"].invoke(
+        {"company_name": "方德资产"}
+    )
+    assert company["found"] is False
+    people = tools["get_manager_profiles"].invoke({"manager_name": "张三"})
+    assert people["count"] == 0
+    documents = tools["search_fund_documents"].invoke(
+        {"fund_code": "001234", "keyword": "季度"}
+    )
+    assert documents["count"] == 0

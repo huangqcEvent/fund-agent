@@ -29,3 +29,19 @@ def test_resolve_project_path_is_absolute():
     path = resolve_project_path("data/market")
     assert path.is_absolute()
     assert path.name == "market"
+
+
+def test_uat_snapshot_settings(monkeypatch):
+    """UAT 导入连接和目标 schema 必须能通过环境变量分别配置。"""
+    monkeypatch.setenv(
+        "UAT_DATABASE_URL",
+        "mysql://uat_user:secret@db.example.com:3306/j3db",
+    )
+    monkeypatch.setenv("UAT_SNAPSHOT_SCHEMA", "fund_uat_test")
+    monkeypatch.setenv("SALES_SCHEMA", "fund_uat_test")
+
+    settings = Settings()
+
+    assert settings.uat_database_url.endswith("/j3db")
+    assert settings.uat_snapshot_schema == "fund_uat_test"
+    assert settings.sales_schema == "fund_uat_test"

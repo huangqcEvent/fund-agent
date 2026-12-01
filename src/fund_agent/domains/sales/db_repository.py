@@ -3,6 +3,7 @@
 from contextlib import contextmanager
 from datetime import date, datetime
 from decimal import Decimal
+import re
 
 import psycopg
 from psycopg.rows import dict_row
@@ -21,10 +22,15 @@ def _clean(value):
 
 
 class PostgresSalesProductRepository:
-    def __init__(self, database_url: str):
+    def __init__(self, database_url: str, schema: str = "public"):
         self.database_url = database_url.replace(
             "postgresql+psycopg://", "postgresql://"
         )
+        # schema 不能使用 SQL 参数占位符，因此必须在进入连接串前做白名单校验。
+        # 这里只允许普通 PostgreSQL 标识符，禁止分号、空格和引号等注入片段。
+        if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", schema):
+            raise ValueError(f"invalid PostgreSQL schema: {schema!r}")
+        self.schema = schema
 
     @contextmanager
     def _connect(self):
@@ -32,6 +38,9 @@ class PostgresSalesProductRepository:
             self.database_url,
             connect_timeout=5,
             row_factory=dict_row,
+            # 通过 search_path 隔离 public 演示数据与 uat_snapshot。
+            # 查询仍使用无前缀表名，两种数据源共享同一套 Repository 接口。
+            options=f"-c search_path={self.schema},public",
         ) as conn:
             yield conn
 
@@ -148,4 +157,71 @@ class PostgresSalesProductRepository:
                 """,
                 (f"%{manager_name}%",),
             ).fetchall()
+        return [_clean(row) for row in rows]
+
+    def get_company_profile(self, company_name: str) -> dict | None:
+        """按公司名称或管理人代码查询 UAT 管理人资料。"""
+        try:
+            with self._connect() as conn:
+                row = conn.execute(
+                    """
+                    SELECT * FROM fund_company_profiles
+                    WHERE company_name = %s OR manager_code = %s
+                    LIMIT 1
+                    """,
+                    (company_name, company_name),
+                ).fetchone()
+        except psycopg.errors.UndefinedTable:
+            return None
+        return _clean(row) if row else None
+
+    def get_manager_profiles(self, manager_name: str) -> list[dict]:
+        """按基金经理姓名查询个人资料。"""
+        try:
+            with self._connect() as conn:
+                rows = conn.execute(
+                    """
+                    SELECT * FROM fund_manager_profiles
+                    WHERE person_name ILIKE %s
+                    ORDER BY person_name, manager_person_id
+                    """,
+                    (f"%{manager_name}%",),
+                ).fetchall()
+        except psycopg.errors.UndefinedTable:
+            return []
+        return [_clean(row) for row in rows]
+
+    def search_fund_documents(
+        self,
+        fund_code: str,
+        keyword: str | None = None,
+        limit: int = 10,
+    ) -> list[dict]:
+        """查询基金文档元数据；不读取或返回文件正文。"""
+        where = ["fund_code = %s"]
+        params = [fund_code]
+        if keyword:
+            pattern = f"%{keyword}%"
+            where.append(
+                "(documents_title ILIKE %s OR file_name ILIKE %s "
+                "OR documents_comment ILIKE %s)"
+            )
+            params.extend((pattern, pattern, pattern))
+        params.append(max(1, min(limit, 50)))
+        try:
+            with self._connect() as conn:
+                rows = conn.execute(
+                    f"""
+                    SELECT document_id, fund_code, file_name, file_type,
+                           file_url, documents_title, documents_type,
+                           documents_comment, documents_date
+                    FROM fund_documents
+                    WHERE {" AND ".join(where)}
+                    ORDER BY documents_date DESC NULLS LAST
+                    LIMIT %s
+                    """,
+                    params,
+                ).fetchall()
+        except psycopg.errors.UndefinedTable:
+            return []
         return [_clean(row) for row in rows]

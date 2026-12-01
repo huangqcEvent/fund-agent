@@ -92,3 +92,20 @@ class SalesProductRepository:
                 manager_name, case=False, regex=False
             )
         ].to_dict(orient="records")
+
+    def get_company_profile(self, company_name: str) -> dict | None:
+        """CSV 演示数据没有管理人公司资料。"""
+        return None
+
+    def get_manager_profiles(self, manager_name: str) -> list[dict]:
+        """CSV 演示数据没有基金经理个人资料。"""
+        return []
+
+    def search_fund_documents(
+        self,
+        fund_code: str,
+        keyword: str | None = None,
+        limit: int = 10,
+    ) -> list[dict]:
+        """CSV 演示数据没有独立文档元数据表。"""
+        return []
