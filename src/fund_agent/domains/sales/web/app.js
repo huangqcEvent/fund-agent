@@ -242,7 +242,8 @@ async function checkHealth() {
   try {
     const response = await fetch("/health");
     const data = await response.json();
-    els.health.textContent = `服务正常 · ${data.checkpointer || "memory"}`;
+    els.health.textContent =
+      `服务正常 · ${data.checkpointer || "memory"} · ${data.data_source || "csv"}`;
   } catch {
     els.health.textContent = "服务未连接";
   }

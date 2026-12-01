@@ -15,3 +15,11 @@ def test_sales_product_repository():
         "003456",
         "006789",
     ]
+    assert repo.search_products("科技")[0]["fund_code"] == "005678"
+    assert repo.get_products_by_manager("张三")[0]["fund_code"] == "001234"
+    history = repo.get_nav_history("001234", limit=3)
+    assert [item["trade_date"] for item in history] == [
+        "2026-09-18",
+        "2026-10-20",
+        "2026-11-20",
+    ]

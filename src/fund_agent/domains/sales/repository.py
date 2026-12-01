@@ -14,6 +14,9 @@ class SalesProductRepository:
         self.performance = pd.read_csv(
             root / "product_performance.csv", dtype={"fund_code": str}
         )
+        self.nav_history = pd.read_csv(
+            root / "nav_history.csv", dtype={"fund_code": str}
+        )
 
     def find_by_name(self, name: str) -> dict | None:
         """按展示名或基金代码查找产品。"""
@@ -53,3 +56,39 @@ class SalesProductRepository:
                 merged["one_year_return_pct"] >= min_one_year_return
             ]
         return merged.to_dict(orient="records")
+
+    def search_products(self, keyword: str) -> list[dict]:
+        """按产品名、公司、经理或策略搜索产品。"""
+        merged = self.elements.merge(self.performance, on="fund_code", how="left")
+        mask = (
+            merged["display_name"].str.contains(keyword, case=False, regex=False)
+            | merged["company"].str.contains(keyword, case=False, regex=False)
+            | merged["manager_name"].str.contains(keyword, case=False, regex=False)
+            | merged["strategy"].str.contains(keyword, case=False, regex=False)
+        )
+        return merged[mask].to_dict(orient="records")
+
+    def get_nav_history(self, fund_code: str, limit: int = 20) -> list[dict]:
+        """返回最近 N 条净值记录，按日期升序。"""
+        rows = self.nav_history[
+            self.nav_history["fund_code"] == fund_code
+        ].copy()
+        rows["trade_date"] = pd.to_datetime(rows["trade_date"])
+        rows = rows.sort_values("trade_date").tail(limit)
+        return [
+            {
+                "trade_date": row.trade_date.strftime("%Y-%m-%d"),
+                "nav": float(row.nav),
+                "accumulated_nav": float(row.accumulated_nav),
+            }
+            for row in rows.itertuples()
+        ]
+
+    def get_products_by_manager(self, manager_name: str) -> list[dict]:
+        """查询某位经理管理的产品。"""
+        merged = self.elements.merge(self.performance, on="fund_code", how="left")
+        return merged[
+            merged["manager_name"].str.contains(
+                manager_name, case=False, regex=False
+            )
+        ].to_dict(orient="records")

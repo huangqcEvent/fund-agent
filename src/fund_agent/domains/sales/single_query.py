@@ -96,6 +96,7 @@ class SalesProductService:
             [
                 f"产品：{elements['display_name']}（{elements['fund_code']}）",
                 f"公司：{elements['company']}",
+                f"基金经理：{elements.get('manager_name', '数据暂缺')}",
                 f"策略：{elements['strategy']}",
                 f"风险等级：{elements['risk_level']}",
                 f"起投额：{amount:,.0f} 元",

@@ -26,6 +26,7 @@ def test_health_and_chat():
         assert client.get("/health").json() == {
             "status": "ok",
             "checkpointer": "injected",
+            "data_source": "injected",
         }
         response = client.post(
             "/chat",

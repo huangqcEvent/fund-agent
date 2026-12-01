@@ -41,6 +41,7 @@ fund-agent-analyst = "fund_agent.analyst_cli:main"
 fund-agent-advisor = "fund_agent.advisor_cli:main"
 fund-agent-sales-api = "fund_agent.domains.sales.api:run"
 fund-agent-sales-ingest = "fund_agent.sales_ingest:main"
+fund-agent-sales-db-seed = "fund_agent.sales_db_seed:main"
 
 # src 布局：告诉打包工具去 src 目录下找包，类比 Java 的 src/main/java
 [tool.setuptools.packages.find]

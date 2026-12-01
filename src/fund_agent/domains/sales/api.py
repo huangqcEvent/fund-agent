@@ -22,7 +22,7 @@ from fund_agent.domains.sales.compare import (
 from fund_agent.domains.sales.knowledge import retrieve_sales_knowledge
 from fund_agent.domains.sales.recommend import RecommendService
 from fund_agent.domains.sales.recommend_agent import RecommendationAgent
-from fund_agent.domains.sales.repository import SalesProductRepository
+from fund_agent.domains.sales.data_source import build_product_repository
 from fund_agent.domains.sales.sales_talk import SalesTalkService
 from fund_agent.domains.sales.single_query import (
     SalesProductService,
@@ -54,7 +54,7 @@ def build_runtime_graph(checkpointer):
     llm = build_llm(settings)
     market_dir = resolve_project_path(settings.market_data_dir)
     analytics_repo = CsvFundDataRepository(market_dir)
-    product_repo = SalesProductRepository(market_dir)
+    product_repo, data_source = build_product_repository(settings)
     product_query_parser = build_product_query_parser(llm)
     service = SalesProductService(
         product_repo,
@@ -88,7 +88,7 @@ def build_runtime_graph(checkpointer):
         llm,
         product_query_parser,
     )
-    return build_default_sales_graph(
+    graph = build_default_sales_graph(
         llm,
         checkpointer,
         single_handler=service.handle_single,
@@ -96,6 +96,7 @@ def build_runtime_graph(checkpointer):
         recommend_handler=recommend_agent.handle_recommend,
         sales_handler=sales_service.handle_sales,
     )
+    return graph, data_source
 
 
 def create_app(graph=None) -> FastAPI:
@@ -106,10 +107,11 @@ def create_app(graph=None) -> FastAPI:
         if app.state.external_graph is not None:
             app.state.graph = app.state.external_graph
             app.state.checkpointer_mode = "injected"
+            app.state.data_source = "injected"
             yield
             return
         with sales_checkpointer() as (checkpointer, mode):
-            app.state.graph = build_runtime_graph(checkpointer)
+            app.state.graph, app.state.data_source = build_runtime_graph(checkpointer)
             app.state.checkpointer_mode = mode
             yield
 
@@ -117,6 +119,7 @@ def create_app(graph=None) -> FastAPI:
     app.state.external_graph = graph
     app.state.graph = graph
     app.state.checkpointer_mode = "injected" if graph is not None else "unknown"
+    app.state.data_source = "injected" if graph is not None else "unknown"
     app.mount("/static", StaticFiles(directory=WEB_DIR), name="static")
 
     @app.get("/", include_in_schema=False)
@@ -133,6 +136,7 @@ def create_app(graph=None) -> FastAPI:
         return {
             "status": "ok",
             "checkpointer": app.state.checkpointer_mode,
+            "data_source": app.state.data_source,
         }
 
     @app.post("/chat", response_model=ChatResponse)

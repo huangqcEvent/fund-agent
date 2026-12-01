@@ -142,6 +142,18 @@ copy .env.example .env
 
 推荐分支使用真正的 FunctionCalling 局部 Agent：模型自主选择产品、要素和业绩工具，再由代码校验基金代码、风险等级和事实数据。
 
+### 数据源：PostgreSQL
+
+把销售 mock 数据写入 PostgreSQL：
+
+```powershell
+.venv\Scripts\fund-agent-sales-db-seed
+```
+
+默认 `SALES_DATA_SOURCE=postgres`，使用 `sales_product_elements`、`sales_product_performance`、`sales_nav_history` 三张表。数据库不可用时自动回退 CSV。
+
+当前销售工具包括：基金代码解析、产品要素、基本业绩、区间业绩、产品列表、产品搜索、净值历史、经理产品和当前时间。
+
 销售话术：
 
 ```json

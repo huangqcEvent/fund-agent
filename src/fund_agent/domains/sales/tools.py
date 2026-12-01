@@ -29,6 +29,18 @@ class ProductListArgs(BaseModel):
     min_one_year_return: float | None = None
 
 
+class SearchProductsArgs(BaseModel):
+    keyword: str = Field(description="产品名、公司、经理或策略关键词")
+
+
+class HistoryArgs(FundCodeArgs):
+    limit: int = Field(default=20, ge=1, le=100, description="返回最近 N 条净值")
+
+
+class ManagerArgs(BaseModel):
+    manager_name: str = Field(description="基金经理姓名")
+
+
 def build_sales_tools(product_repo, analytics_repo, knowledge_retriever) -> list[BaseTool]:
     """构造私募销售场景的工具集。"""
 
@@ -95,6 +107,24 @@ def build_sales_tools(product_repo, analytics_repo, knowledge_retriever) -> list
         )
         return {"count": len(items), "items": items}
 
+    @tool("search_products", args_schema=SearchProductsArgs)
+    def search_products(keyword: str) -> dict:
+        """按产品名、公司、经理或策略关键词搜索产品。"""
+        items = product_repo.search_products(keyword)
+        return {"keyword": keyword, "count": len(items), "items": items}
+
+    @tool("get_product_performance_history", args_schema=HistoryArgs)
+    def get_product_performance_history(fund_code: str, limit: int = 20) -> dict:
+        """查询产品最近 N 条净值历史，用于观察趋势。"""
+        rows = product_repo.get_nav_history(fund_code, limit)
+        return {"fund_code": fund_code, "count": len(rows), "history": rows}
+
+    @tool("get_manager_products", args_schema=ManagerArgs)
+    def get_manager_products(manager_name: str) -> dict:
+        """查询某位基金经理管理的产品。"""
+        items = product_repo.get_products_by_manager(manager_name)
+        return {"manager_name": manager_name, "count": len(items), "items": items}
+
     return [
         current_time,
         get_fund_code,
@@ -102,4 +132,7 @@ def build_sales_tools(product_repo, analytics_repo, knowledge_retriever) -> list
         get_fund_performance_data,
         get_fund_performance_over_period,
         get_product_list,
+        search_products,
+        get_product_performance_history,
+        get_manager_products,
     ]

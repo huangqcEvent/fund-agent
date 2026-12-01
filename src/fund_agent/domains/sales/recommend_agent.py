@@ -24,8 +24,11 @@ AGENT_SYSTEM_PROMPT = """
 
 可用工具：
 - get_product_list：按公司、策略、回撤、收益筛选产品。
+- search_products：按产品名、公司、经理或策略搜索产品。
 - get_product_key_elements：查询费用、锁定期、起投额和风险等级。
 - get_fund_performance_data：查询近一年收益、最大回撤等业绩。
+- get_product_performance_history：查询最近净值历史。
+- get_manager_products：查询基金经理管理的产品。
 - current_time：获取当前日期。
 """
 

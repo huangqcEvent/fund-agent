@@ -14,6 +14,7 @@ class FakeProductRepo:
             "fund_code": code,
             "display_name": "方德稳健增利一号",
             "company": "方德资产",
+            "manager_name": "张三",
             "strategy": "多资产复合",
             "risk_level": "R3",
             "min_investment": 1000000,
@@ -56,4 +57,5 @@ def test_single_query_returns_facts_and_sources():
     assert "管理费：1.0%/年" in result["branch_result"]
     assert "锁定期：90 天" in result["branch_result"]
     assert "近一年收益：8.2%" in result["branch_result"]
+    assert "基金经理：张三" in result["branch_result"]
     assert result["sources"][0]["title"] == "001234"

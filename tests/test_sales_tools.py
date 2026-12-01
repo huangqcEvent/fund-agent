@@ -26,3 +26,11 @@ def test_sales_tools():
     assert period["period_return_pct"] == 16.9492
     listing = tools["get_product_list"].invoke({"company": "方德资产"})
     assert listing["count"] == 4
+    search = tools["search_products"].invoke({"keyword": "科技"})
+    assert search["items"][0]["fund_code"] == "005678"
+    history = tools["get_product_performance_history"].invoke(
+        {"fund_code": "001234", "limit": 3}
+    )
+    assert history["count"] == 3
+    manager = tools["get_manager_products"].invoke({"manager_name": "张三"})
+    assert manager["items"][0]["fund_code"] == "001234"
