@@ -59,3 +59,46 @@ def test_single_query_returns_facts_and_sources():
     assert "近一年收益：8.2%" in result["branch_result"]
     assert "基金经理：张三" in result["branch_result"]
     assert result["sources"][0]["title"] == "001234"
+
+
+def test_single_query_handles_missing_uat_sales_elements():
+    """UAT 产品缺少销售要素时，单产品查询不能抛 500。"""
+
+    class UatProductRepo(FakeProductRepo):
+        def get_product_elements(self, code):
+            return {
+                "fund_code": code,
+                "display_name": "国盛资管安心5号",
+                "company": "国盛证券资产管理有限公司",
+                "manager_name": "",
+                "strategy": "未披露",
+                "risk_level": "未披露",
+                "min_investment": None,
+                "lockup_days": None,
+                "open_days": None,
+                "management_fee_pct": None,
+                "redemption_rule": None,
+            }
+
+        def get_performance(self, code):
+            return {
+                "nav_date": "2024-09-30",
+                "one_year_return_pct": None,
+                "since_inception_return_pct": None,
+                "max_drawdown_pct": None,
+            }
+
+    service = SalesProductService(
+        UatProductRepo(),
+        FakeAnalyticsRepo(),
+        lambda *args, **kwargs: [],
+        lambda messages: ProductQuery(product_name="国盛资管安心5号"),
+    )
+
+    result = service.handle_single({"messages": [], "current_client_profile": {}})
+
+    assert "起投额：数据暂缺" in result["branch_result"]
+    assert "基金经理：数据暂缺" in result["branch_result"]
+    assert "管理费：数据暂缺" in result["branch_result"]
+    assert "近一年收益：数据暂缺" in result["branch_result"]
+    assert "最大回撤：数据暂缺" in result["branch_result"]

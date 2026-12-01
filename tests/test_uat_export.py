@@ -6,6 +6,7 @@ import os
 import uuid
 
 import psycopg
+import pymysql
 import pytest
 from psycopg import sql
 
@@ -23,6 +24,13 @@ from fund_agent.uat_export import (
     read_uat_snapshot,
     write_uat_snapshot,
 )
+
+
+def _skip_if_uat_unreachable(exc: pymysql.err.OperationalError) -> None:
+    """UAT 网络超时只跳过外部集成测试；认证或 SQL 错误仍应失败。"""
+    if exc.args and exc.args[0] in {2002, 2003}:
+        pytest.skip(f"UAT MySQL unavailable: {exc.args[1]}")
+    raise exc
 
 
 def test_parse_mysql_url():
@@ -63,6 +71,20 @@ def test_map_product_row_keeps_company_and_person_managers_separate():
     assert product["risk_level"] == "R4"
     assert product["management_fee_pct"] is None
     assert product["is_main"] == 1
+
+
+def test_map_product_row_treats_zero_strategy_id_as_unknown():
+    """UAT 的 strategy_id=0 是未分类占位值，不应原样展示给用户。"""
+    product = map_product_row(
+        {
+            "fund_code": "SQR531",
+            "fund_name": "易同精选十二期1号",
+            "strategy_name": None,
+            "strategy_id": "0",
+        }
+    )
+
+    assert product["strategy"] == "未披露"
 
 
 def test_map_performance_row_normalizes_dates_and_drawdown():
@@ -379,7 +401,10 @@ def test_read_uat_snapshot_from_configured_mysql():
     if not uat_url:
         pytest.skip("UAT_DATABASE_URL not configured")
 
-    records = read_uat_snapshot(uat_url, max_funds=1)
+    try:
+        records = read_uat_snapshot(uat_url, max_funds=1)
+    except pymysql.err.OperationalError as exc:
+        _skip_if_uat_unreachable(exc)
 
     assert len(records["products"]) == 1
     assert len(records["performances"]) <= 1
@@ -394,8 +419,11 @@ def test_read_uat_snapshot_selects_same_funds_across_runs():
     if not uat_url:
         pytest.skip("UAT_DATABASE_URL not configured")
 
-    first = read_uat_snapshot(uat_url, max_funds=5)
-    second = read_uat_snapshot(uat_url, max_funds=5)
+    try:
+        first = read_uat_snapshot(uat_url, max_funds=5)
+        second = read_uat_snapshot(uat_url, max_funds=5)
+    except pymysql.err.OperationalError as exc:
+        _skip_if_uat_unreachable(exc)
 
     assert [row["fund_code"] for row in first["products"]] == [
         row["fund_code"] for row in second["products"]
@@ -413,13 +441,16 @@ def test_export_uat_to_postgres_end_to_end():
     schema = f"test_uat_e2e_{uuid.uuid4().hex[:8]}"
 
     try:
-        result = export_uat_to_postgres(
-            uat_url,
-            postgres_url,
-            schema,
-            max_funds=1,
-            source_label="uat-e2e",
-        )
+        try:
+            result = export_uat_to_postgres(
+                uat_url,
+                postgres_url,
+                schema,
+                max_funds=1,
+                source_label="uat-e2e",
+            )
+        except pymysql.err.OperationalError as exc:
+            _skip_if_uat_unreachable(exc)
         repo = PostgresSalesProductRepository(postgres_url, schema=schema)
         product = repo.find_by_name(result["product_codes"][0])
 

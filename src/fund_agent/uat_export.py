@@ -65,12 +65,20 @@ def map_product_row(row: dict) -> dict:
     """把 UAT 产品主档映射到销售 Agent 的统一产品结构。"""
     risk_code = row.get("risk_level_code")
     risk_level = f"R{risk_code}" if risk_code is not None else "未披露"
+    strategy_name = row.get("strategy_name")
+    strategy_id = row.get("strategy_id")
+    if strategy_name is None or str(strategy_name).strip() in {"", "0"}:
+        strategy = strategy_id
+    else:
+        strategy = strategy_name
+    if strategy is None or str(strategy).strip() in {"", "0"}:
+        strategy = "未披露"
     return {
         "fund_code": str(row["fund_code"]),
         "display_name": row.get("fund_name") or str(row["fund_code"]),
         "company": row.get("manager_name") or "未披露",
         "manager_name": row.get("manager_person_names") or "",
-        "strategy": row.get("strategy_name") or row.get("strategy_id") or "未披露",
+        "strategy": strategy,
         "risk_level": risk_level,
         # 以下销售要素不在 UAT 产品主档中，保留为空而不是编造。
         "min_investment": None,

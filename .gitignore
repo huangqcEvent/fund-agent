@@ -10,3 +10,5 @@ __pycache__/
 .env
 # pytest 缓存
 .pytest_cache/
+# 本地服务运行日志
+artifacts/

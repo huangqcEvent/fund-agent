@@ -8,6 +8,21 @@ SOURCE_LABELS = {
     "manager": "管理人资料",
     "dd_notes": "尽调笔记",
 }
+MISSING_VALUE = "数据暂缺"
+
+
+def _format_text(value) -> str:
+    if value is None or not str(value).strip():
+        return MISSING_VALUE
+    return str(value)
+
+
+def _format_number(value, pattern: str, suffix: str = "") -> str:
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        return MISSING_VALUE
+    return f"{number:{pattern}}{suffix}"
 
 
 class ProductQuery(BaseModel):
@@ -91,25 +106,31 @@ class SalesProductService:
         }
 
     def _product_answer(self, product_name: str, elements: dict, performance: dict, docs) -> dict:
-        amount = float(elements["min_investment"])
         answer = "\n".join(
             [
                 f"产品：{elements['display_name']}（{elements['fund_code']}）",
-                f"公司：{elements['company']}",
-                f"基金经理：{elements.get('manager_name', '数据暂缺')}",
-                f"策略：{elements['strategy']}",
-                f"风险等级：{elements['risk_level']}",
-                f"起投额：{amount:,.0f} 元",
-                f"锁定期：{int(elements['lockup_days'])} 天；开放日：{elements['open_days']}",
-                f"管理费：{float(elements['management_fee_pct']):.1f}%/年；"
-                f"赎回规则：{elements['redemption_rule']}",
-                f"近一年收益：{float(performance['one_year_return_pct']):.1f}%"
-                f"（数据日期：{performance['nav_date']}）",
-                f"成立以来收益：{float(performance['since_inception_return_pct']):.1f}%",
-                f"最大回撤：{float(performance['max_drawdown_pct']):.1f}%",
+                f"公司：{_format_text(elements.get('company'))}",
+                f"基金经理：{_format_text(elements.get('manager_name'))}",
+                f"策略：{_format_text(elements.get('strategy'))}",
+                f"风险等级：{_format_text(elements.get('risk_level'))}",
+                "起投额："
+                f"{_format_number(elements.get('min_investment'), ',.0f', ' 元')}",
+                "锁定期："
+                f"{_format_number(elements.get('lockup_days'), '.0f', ' 天')}；"
+                f"开放日：{_format_text(elements.get('open_days'))}",
+                "管理费："
+                f"{_format_number(elements.get('management_fee_pct'), '.1f', '%/年')}；"
+                f"赎回规则：{_format_text(elements.get('redemption_rule'))}",
+                "近一年收益："
+                f"{_format_number(performance.get('one_year_return_pct'), '.1f', '%')}"
+                f"（数据日期：{_format_text(performance.get('nav_date'))}）",
+                "成立以来收益："
+                f"{_format_number(performance.get('since_inception_return_pct'), '.1f', '%')}",
+                "最大回撤："
+                f"{_format_number(performance.get('max_drawdown_pct'), '.1f', '%')}",
                 "",
                 "知识来源：" + self._format_sources(docs),
-                "说明：以上为本地面试演示 mock 数据，不构成投资建议。",
+                "说明：以上数据来自本地基金快照，不构成投资建议。",
             ]
         )
         return {
