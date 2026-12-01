@@ -1,5 +1,5 @@
-fund_code,display_name,company,strategy,risk_level,min_investment,lockup_days,open_days,management_fee_pct,redemption_rule,warning_line_pct,stop_line_pct,is_main
-001234,方德稳健增利一号,方德资产,多资产复合,R3,1000000,90,每季度开放,1.0,持有不满90天赎回费1%,95,90,1
-005678,方德科技成长二号,方德资产,主观股票多头,R4,1000000,180,每月开放,1.5,持有不满180天赎回费1.5%,85,80,1
-003456,方德稳健短债,方德资产,债券策略,R2,100000,0,每日开放,0.3,无锁定期,0,0,0
-006789,方德现金管理,方德资产,货币策略,R1,10000,0,每日开放,0.1,无锁定期,0,0,0
+fund_code,display_name,company,manager_name,strategy,risk_level,min_investment,lockup_days,open_days,management_fee_pct,redemption_rule,warning_line_pct,stop_line_pct,is_main
+001234,方德稳健增利一号,方德资产,张三,多资产复合,R3,1000000,90,每季度开放,1.0,持有不满90天赎回费1%,95,90,1
+005678,方德科技成长二号,方德资产,李四,主观股票多头,R4,1000000,180,每月开放,1.5,持有不满180天赎回费1.5%,85,80,1
+003456,方德稳健短债,方德资产,王五,债券策略,R2,100000,0,每日开放,0.3,无锁定期,0,0,0
+006789,方德现金管理,方德资产,赵六,货币策略,R1,10000,0,每日开放,0.1,无锁定期,0,0,0
