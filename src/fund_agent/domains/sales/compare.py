@@ -6,6 +6,23 @@ from langchain_core.prompts import ChatPromptTemplate, MessagesPlaceholder
 from pydantic import BaseModel
 
 
+def _safe_float(value) -> float | None:
+    try:
+        return None if value is None else float(value)
+    except (TypeError, ValueError):
+        return None
+
+
+def _format_pct(value) -> str:
+    number = _safe_float(value)
+    return "数据暂缺" if number is None else f"{number:.1f}%"
+
+
+def _format_amount(value) -> str:
+    number = _safe_float(value)
+    return "数据暂缺" if number is None else f"{number:,.0f}"
+
+
 class CompareQuery(BaseModel):
     product_names: list[str] = []
 
@@ -74,10 +91,11 @@ class CompareService:
             element = item["elements"]
             performance = item["performance"]
             rows.append(
-                f"| {item['name']} | {item['code']} | {element['risk_level']} | "
-                f"{float(performance['one_year_return_pct']):.1f}% | "
-                f"{float(performance['max_drawdown_pct']):.1f}% | "
-                f"{float(element['min_investment']):,.0f} |"
+                f"| {item['name']} | {item['code']} | "
+                f"{element.get('risk_level') or '未披露'} | "
+                f"{_format_pct(performance.get('one_year_return_pct'))} | "
+                f"{_format_pct(performance.get('max_drawdown_pct'))} | "
+                f"{_format_amount(element.get('min_investment'))} |"
             )
 
         table = (
@@ -87,17 +105,29 @@ class CompareService:
         )
         valid = [item for item in items if not item.get("error")]
         conclusion = ""
-        if len(valid) >= 2:
+        metric_items = [
+            item
+            for item in valid
+            if _safe_float(item["performance"].get("one_year_return_pct"))
+            is not None
+            and _safe_float(item["performance"].get("max_drawdown_pct"))
+            is not None
+        ]
+        if len(metric_items) >= 2:
             best_return = max(
-                valid, key=lambda item: item["performance"]["one_year_return_pct"]
+                metric_items,
+                key=lambda item: item["performance"]["one_year_return_pct"],
             )
             lowest_dd = max(
-                valid, key=lambda item: item["performance"]["max_drawdown_pct"]
+                metric_items,
+                key=lambda item: item["performance"]["max_drawdown_pct"],
             )
             conclusion = (
                 f"\n\n近一年收益较高的是{best_return['name']}，"
                 f"回撤相对较小的是{lowest_dd['name']}；高收益通常伴随更高波动。"
             )
+        elif valid:
+            conclusion = "\n\n部分产品指标缺失，暂时无法给出收益和回撤的优劣结论。"
 
         docs = []
         for item in valid:
@@ -119,7 +149,7 @@ class CompareService:
         answer = (
             table
             + conclusion
-            + "\n\n说明：本对比基于本地 mock 数据，不构成投资建议。"
+            + "\n\n说明：本对比基于本地基金快照，不构成投资建议。"
         )
         return {
             "branch_result": answer,

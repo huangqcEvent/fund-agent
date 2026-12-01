@@ -17,6 +17,14 @@ SALES_SYSTEM_PROMPT = """
 """
 
 
+def _format_pct(value) -> str:
+    try:
+        number = None if value is None else float(value)
+    except (TypeError, ValueError):
+        number = None
+    return "数据暂缺" if number is None else f"{number:.1f}%"
+
+
 class SalesTalkService:
     def __init__(self, product_repo, knowledge_retriever, llm, query_parser):
         self.product_repo = product_repo
@@ -84,10 +92,11 @@ class SalesTalkService:
             answer = response.content
         except Exception:
             answer = (
-                f"可以这样介绍：{elements['display_name']}属于"
-                f"{elements['strategy']}，风险等级{elements['risk_level']}，"
-                f"近一年收益{performance['one_year_return_pct']:.1f}%，"
-                f"最大回撤{performance['max_drawdown_pct']:.1f}%。"
+                f"可以这样介绍：{elements.get('display_name') or '该产品'}属于"
+                f"{elements.get('strategy') or '未披露策略'}，"
+                f"风险等级{elements.get('risk_level') or '未披露'}，"
+                f"近一年收益{_format_pct(performance.get('one_year_return_pct'))}，"
+                f"最大回撤{_format_pct(performance.get('max_drawdown_pct'))}。"
                 "历史业绩不代表未来表现，请结合客户风险承受能力审慎沟通。"
             )
         if "不构成投资建议" not in answer:

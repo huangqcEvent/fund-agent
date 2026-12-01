@@ -7,7 +7,10 @@ from langchain_core.messages import HumanMessage, SystemMessage, ToolMessage
 from langchain_core.prompts import ChatPromptTemplate
 from pydantic import BaseModel
 
-from fund_agent.domains.sales.recommend import risk_limit_from_preference
+from fund_agent.domains.sales.recommend import (
+    risk_level_number,
+    risk_limit_from_preference,
+)
 
 AGENT_SYSTEM_PROMPT = """
 你是方德资产的【产品推荐分析 Agent】。
@@ -46,6 +49,26 @@ class RecommendationResult(BaseModel):
     recommendations: list[RecommendationItem] = []
     overall_analysis: str = ""
     compliance_note: str = ""
+
+
+def _safe_float(value) -> float | None:
+    try:
+        return None if value is None else float(value)
+    except (TypeError, ValueError):
+        return None
+
+
+def _format_metric(value, suffix: str = "%") -> str:
+    number = _safe_float(value)
+    return "数据暂缺" if number is None else f"{number:.1f}{suffix}"
+
+
+def _score_product(value: dict) -> tuple[int, float]:
+    one_year = _safe_float(value.get("one_year_return_pct"))
+    drawdown = _safe_float(value.get("max_drawdown_pct"))
+    complete = one_year is not None and drawdown is not None
+    score = one_year + drawdown * 0.5 if complete else float("-inf")
+    return (1 if complete else 0, score)
 
 
 class RecommendationAgent:
@@ -153,8 +176,8 @@ class RecommendationAgent:
             performance = self.product_repo.get_performance(item.fund_code)
             if not element or not performance:
                 continue
-            risk = int(str(element["risk_level"]).replace("R", ""))
-            if risk > limit:
+            risk = risk_level_number(element.get("risk_level"))
+            if risk is None or risk > limit:
                 continue
             products[item.fund_code] = {
                 "element": element,
@@ -169,13 +192,12 @@ class RecommendationAgent:
             fallback_items = [
                 item
                 for item in fallback_items
-                if int(str(item["risk_level"]).replace("R", "")) <= limit
+                if (
+                    risk_level_number(item.get("risk_level")) is not None
+                    and risk_level_number(item.get("risk_level")) <= limit
+                )
             ]
-            fallback_items.sort(
-                key=lambda item: item["one_year_return_pct"]
-                + item["max_drawdown_pct"] * 0.5,
-                reverse=True,
-            )
+            fallback_items.sort(key=_score_product, reverse=True)
             for item in fallback_items[:3]:
                 products[item["fund_code"]] = {
                     "element": item,
@@ -189,6 +211,22 @@ class RecommendationAgent:
             profile, question, draft, events = self._run_tool_loop(state)
             result = self._structured_result(profile, draft, events)
             products, limit = self._validated_products(result, profile, events)
+            if not products:
+                return {
+                    "branch_result": (
+                        "当前快照缺少可核验的风险等级或业绩数据，"
+                        "暂时无法生成产品推荐。请补充产品风险等级和业绩后再试。"
+                    ),
+                    "answer_instruction": "direct",
+                    "sources": [],
+                    "tool_events": events
+                    + [
+                        {
+                            "tool": "get_product_list",
+                            "args": {"risk_limit": limit},
+                        }
+                    ],
+                }
             preliminary = (
                 result.recommendation_mode != "final"
                 or any(
@@ -204,9 +242,9 @@ class RecommendationAgent:
                 performance = item["performance"]
                 rows.append(
                     f"| {element.get('display_name', code)} | {code} | "
-                    f"{element.get('risk_level', '')} | "
-                    f"{float(performance.get('one_year_return_pct', 0)):.1f}% | "
-                    f"{float(performance.get('max_drawdown_pct', 0)):.1f}% | "
+                    f"{element.get('risk_level') or '未披露'} | "
+                    f"{_format_metric(performance.get('one_year_return_pct'))} | "
+                    f"{_format_metric(performance.get('max_drawdown_pct'))} | "
                     f"{item['reason']} |"
                 )
                 docs = self.knowledge_retriever(

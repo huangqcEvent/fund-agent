@@ -114,3 +114,58 @@ def test_recommendation_agent_uses_tools_and_validates():
     assert result["tool_events"][0]["tool"] == "get_product_list"
     assert "初步候选" in result["branch_result"]
     assert "001234" in result["branch_result"]
+
+
+def test_recommendation_agent_handles_undisclosed_uat_risk():
+    """主推荐链路遇到未披露风险时应直接说明数据不足。"""
+
+    class UatRiskRepo(FakeProductRepo):
+        def get_product_elements(self, code):
+            return {
+                "fund_code": code,
+                "display_name": "易同精选十二期1号",
+                "risk_level": "未披露",
+            }
+
+        def get_performance(self, code):
+            return {
+                "one_year_return_pct": None,
+                "max_drawdown_pct": None,
+            }
+
+        def list_products(self, max_drawdown=None):
+            return [
+                {
+                    "fund_code": "001234",
+                    "display_name": "易同精选十二期1号",
+                    "risk_level": "未披露",
+                    "one_year_return_pct": None,
+                    "max_drawdown_pct": None,
+                }
+            ]
+
+    class FailingFallback:
+        def handle_recommend(self, state):
+            raise AssertionError("fallback should not be needed")
+
+    agent = RecommendationAgent(
+        FakeAgentLLM(),
+        [FakeTool()],
+        UatRiskRepo(),
+        lambda *args, **kwargs: [],
+        FailingFallback(),
+    )
+
+    result = agent.handle_recommend(
+        {
+            "messages": [],
+            "current_client_profile": {
+                "investment_amount": 1000000,
+                "risk_preference": "R5",
+                "investment_horizon_months": 36,
+            },
+        }
+    )
+
+    assert "缺少可核验" in result["branch_result"]
+    assert result["answer_instruction"] == "direct"

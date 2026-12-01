@@ -1,48 +1,64 @@
-"""面试演示冒烟脚本。"""
+"""销售 Agent Web 接口冒烟测试。"""
 
 import argparse
+import uuid
 
 import httpx
 
 
-def chat(client, session_id, message):
+def check_http(client, method: str, path: str) -> None:
+    response = client.request(method, path)
+    response.raise_for_status()
+    print(f"[HTTP {response.status_code}] {method} {path}")
+
+
+def chat(client, session_id: str, message: str) -> dict:
     response = client.post(
         "/chat",
         json={"session_id": session_id, "message": message},
     )
     response.raise_for_status()
     data = response.json()
-    print(f"\n[{data['intent']}] {message}")
-    print(data["answer"][:500])
-    print("tools:", [item["tool"] for item in data["trace"]["tool_events"]])
-    print("sources:", [item["title"] for item in data["trace"]["sources"]])
+    if not data.get("answer", "").strip():
+        raise AssertionError(f"empty answer for {message!r}")
+    print(
+        f"[chat {response.status_code}] intent={data['intent']} "
+        f"latency={data['latency_ms']}ms message={message}"
+    )
+    print(data["answer"][:240].replace("\n", " | "))
+    return data
 
 
-def main():
+def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--base-url", default="http://127.0.0.1:8000")
+    parser.add_argument("--base-url", default="http://127.0.0.1:8001")
     args = parser.parse_args()
 
-    with httpx.Client(base_url=args.base_url, timeout=60) as client:
-        print("health:", client.get("/health").json())
+    session = lambda: f"smoke-{uuid.uuid4()}"  # noqa: E731
+    with httpx.Client(base_url=args.base_url, timeout=120) as client:
+        health = client.get("/health")
+        health.raise_for_status()
+        print("health:", health.json())
+
+        check_http(client, "GET", "/")
+        check_http(client, "GET", "/static/app.js")
+        check_http(client, "GET", "/static/styles.css")
+
+        chat(client, session(), "SQR531的净值")
         chat(
             client,
-            "smoke-single",
-            "方德稳健增利一号的管理费、锁定期和近一年收益是多少？",
+            session(),
+            "对比SQR531和DD3121的最大回撤、近一年收益和起投额。",
         )
-        chat(
-            client,
-            "smoke-compare",
-            "对比方德稳健增利一号和方德科技成长二号的最大回撤、近一年收益和起投额。",
-        )
-        chat(client, "smoke-recommend", "帮我推荐几款产品")
-        chat(client, "smoke-recommend", "100万，中等风险，1年")
-        chat(
-            client,
-            "smoke-sales",
-            "怎么把方德稳健增利一号推荐给一个稳健型客户？",
-        )
-        chat(client, "smoke-other", "今天天气怎么样？")
+
+        recommend_session = session()
+        chat(client, recommend_session, "帮我推荐几款产品")
+        chat(client, recommend_session, "计划100万，没有风险偏好，三年")
+        chat(client, recommend_session, "R5")
+
+        chat(client, session(), "怎么把SQR531推荐给一个R5客户？")
+        chat(client, session(), "今天天气怎么样？")
+        print("\nALL API SMOKE CHECKS PASSED")
 
 
 if __name__ == "__main__":

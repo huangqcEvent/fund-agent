@@ -54,3 +54,43 @@ def test_sales_talk_service():
     assert "合规销售话术" in result["branch_result"]
     assert "不构成投资建议" in result["branch_result"]
     assert result["sources"][0]["title"] == "001234"
+
+
+class UatMissingMetricRepository(FakeProductRepo):
+    def get_product_elements(self, code):
+        return {
+            "display_name": "易同精选十二期1号",
+            "strategy": "未披露",
+            "risk_level": "未披露",
+        }
+
+    def get_performance(self, code):
+        return {
+            "one_year_return_pct": None,
+            "max_drawdown_pct": None,
+        }
+
+
+class FailingLLM:
+    def invoke(self, messages):
+        raise RuntimeError("model unavailable")
+
+
+def test_sales_talk_fallback_handles_missing_uat_metrics():
+    """模型失败且 UAT 指标为空时，fallback 话术不能再次抛异常。"""
+    service = SalesTalkService(
+        UatMissingMetricRepository(),
+        lambda *args, **kwargs: [],
+        FailingLLM(),
+        lambda messages: ProductQuery(product_name="SQR531"),
+    )
+
+    result = service.handle_sales(
+        {
+            "messages": [],
+            "current_client_profile": {"risk_preference": "R5"},
+        }
+    )
+
+    assert "近一年收益数据暂缺" in result["branch_result"]
+    assert "最大回撤数据暂缺" in result["branch_result"]

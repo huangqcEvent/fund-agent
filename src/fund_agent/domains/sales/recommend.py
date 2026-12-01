@@ -1,5 +1,7 @@
 """基于规则的产品推荐服务。"""
 
+import re
+
 RISK_LIMITS = [
     ("保守", 2),
     ("低风险", 2),
@@ -11,12 +13,39 @@ RISK_LIMITS = [
 ]
 
 
+def risk_level_number(value) -> int | None:
+    """把 R1-R5、1-5 转成数字；未披露或非法值返回 None。"""
+    text = str(value or "").strip().upper().replace(" ", "")
+    match = re.fullmatch(r"R?([1-5])", text)
+    return int(match.group(1)) if match else None
+
+
 def risk_limit_from_preference(preference: str | None) -> int:
-    text = preference or ""
+    text = str(preference or "")
+    direct = re.search(r"R\s*([1-5])", text, flags=re.IGNORECASE)
+    if direct:
+        return int(direct.group(1))
     for key, limit in RISK_LIMITS:
         if key in text:
             return limit
     return 3
+
+
+def _safe_float(value) -> float | None:
+    try:
+        return None if value is None else float(value)
+    except (TypeError, ValueError):
+        return None
+
+
+def _format_pct(value) -> str:
+    number = _safe_float(value)
+    return "数据暂缺" if number is None else f"{number:.1f}%"
+
+
+def _format_amount(value) -> str:
+    number = _safe_float(value)
+    return "数据暂缺" if number is None else f"{number:,.0f}"
 
 
 class RecommendService:
@@ -30,19 +59,15 @@ class RecommendService:
     def handle_recommend(self, state) -> dict:
         profile = state.get("current_client_profile") or {}
         limit = self._risk_limit(profile.get("risk_preference"))
-        items = self.product_repo.list_products(
+        items = []
+        for item in self.product_repo.list_products(
             max_drawdown=profile.get("max_drawdown"),
-        )
-        items = [
-            item
-            for item in items
-            if int(str(item["risk_level"]).replace("R", "")) <= limit
-        ]
+        ):
+            risk = risk_level_number(item.get("risk_level"))
+            if risk is not None and risk <= limit:
+                items.append(item)
         items.sort(
-            key=lambda item: (
-                item["one_year_return_pct"]
-                + item["max_drawdown_pct"] * 0.5
-            ),
+            key=lambda item: self._score(item),
             reverse=True,
         )
         selected = items[:3]
@@ -51,12 +76,24 @@ class RecommendService:
             for field in ("max_drawdown", "liquidity_need", "target_return")
         )
         level = "初步候选" if preliminary else "核心推荐"
+        if not selected:
+            return {
+                "branch_result": (
+                    "当前快照缺少可核验的风险等级或业绩数据，"
+                    "暂时无法生成产品推荐。请补充产品风险等级和业绩后再试。"
+                ),
+                "answer_instruction": "direct",
+                "sources": [],
+                "tool_events": [
+                    {"tool": "get_product_list", "args": {"risk_limit": limit}}
+                ],
+            }
 
         rows = [
             f"| {item['display_name']} | {item['code'] if 'code' in item else item['fund_code']} | "
-            f"{item['risk_level']} | {item['one_year_return_pct']:.1f}% | "
-            f"{item['max_drawdown_pct']:.1f}% | "
-            f"{float(item['min_investment']):,.0f} |"
+            f"{item['risk_level']} | {_format_pct(item.get('one_year_return_pct'))} | "
+            f"{_format_pct(item.get('max_drawdown_pct'))} | "
+            f"{_format_amount(item.get('min_investment'))} |"
             for item in selected
         ]
         table = (
@@ -104,3 +141,15 @@ class RecommendService:
                 {"tool": "get_product_list", "args": {"risk_limit": limit}}
             ],
         }
+
+    @staticmethod
+    def _score(item: dict) -> tuple[int, float]:
+        one_year = _safe_float(item.get("one_year_return_pct"))
+        drawdown = _safe_float(item.get("max_drawdown_pct"))
+        complete = one_year is not None and drawdown is not None
+        score = (
+            one_year + drawdown * 0.5
+            if complete
+            else float("-inf")
+        )
+        return (1 if complete else 0, score)
